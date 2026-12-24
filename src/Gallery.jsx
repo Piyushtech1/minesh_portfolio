@@ -5,17 +5,24 @@ import { Badge } from './ui'
 
 function Preview({ item, video, onClose }) {
   const dialog = useRef(null)
+  const [size, setSize] = useState(null)
+  function setMediaSize(width, height) {
+    if (width > 0 && height > 0) setSize({ width, ratio: width / height })
+  }
   useEffect(() => {
     const element = dialog.current
     element.showModal()
     return () => element.close()
   }, [])
   return <dialog ref={dialog} className="gallery-preview" aria-label={item.title}
+    style={size ? { '--media-width': size.width + 'px', '--media-ratio': size.ratio } : undefined}
     onClose={onClose} onClick={event => { if (event.target === dialog.current) dialog.current.close() }}>
     <button className="circle" aria-label="Close preview" onClick={() => dialog.current.close()}><X /></button>
     {video
-      ? <video src={mediaUrl(item.video)} poster={mediaUrl(item.image)} controls controlsList="nodownload" playsInline preload="metadata" />
-      : <img src={mediaUrl(item.image)} alt={item.title} />}
+      ? <video src={mediaUrl(item.video)} poster={mediaUrl(item.image)} controls controlsList="nodownload" playsInline preload="metadata"
+          onLoadedMetadata={event => setMediaSize(event.currentTarget.videoWidth, event.currentTarget.videoHeight)} />
+      : <img src={mediaUrl(item.image)} alt={item.title}
+          onLoad={event => setMediaSize(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)} />}
     <div className="gallery-caption"><h2>{item.title}</h2>{item.description && <p>{item.description}</p>}</div>
   </dialog>
 }
