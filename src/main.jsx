@@ -85,7 +85,15 @@ function App() {
       </Suspense>
     )
   }
-  return <Portfolio portfolio={portfolio} route={route} />
+  return (
+    <div className="public-portfolio"
+      onContextMenu={event => event.preventDefault()}
+      onDragStart={event => {
+        if (event.target.closest('img, video, a:has(img)')) event.preventDefault()
+      }}>
+      <Portfolio portfolio={portfolio} route={route} />
+    </div>
+  )
 }
 
 createRoot(document.getElementById('root')).render(<App />)

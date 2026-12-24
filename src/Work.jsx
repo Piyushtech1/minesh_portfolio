@@ -81,7 +81,7 @@ export function ProjectDetail({ project }) {
         </ul>
       </aside>
       {project.video && (
-        <video className="project-video" aria-label={title + ' project video'} controls playsInline
+        <video className="project-video" aria-label={title + ' project video'} controls controlsList="nodownload" playsInline
           preload="metadata" poster={mediaUrl(image)} src={mediaUrl(project.video)}>
           <a href={mediaUrl(project.video)}>Watch the project video</a>
         </video>

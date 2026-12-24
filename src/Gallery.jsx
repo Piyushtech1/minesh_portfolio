@@ -14,7 +14,7 @@ function Preview({ item, video, onClose }) {
     onClose={onClose} onClick={event => { if (event.target === dialog.current) dialog.current.close() }}>
     <button className="circle" aria-label="Close preview" onClick={() => dialog.current.close()}><X /></button>
     {video
-      ? <video src={mediaUrl(item.video)} poster={mediaUrl(item.image)} controls playsInline preload="metadata" />
+      ? <video src={mediaUrl(item.video)} poster={mediaUrl(item.image)} controls controlsList="nodownload" playsInline preload="metadata" />
       : <img src={mediaUrl(item.image)} alt={item.title} />}
     <div className="gallery-caption"><h2>{item.title}</h2>{item.description && <p>{item.description}</p>}</div>
   </dialog>
