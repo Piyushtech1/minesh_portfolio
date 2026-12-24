@@ -247,7 +247,7 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
 
   function markRead(id, read) {
     run(async () => {
-      await request('messages/' + id, 'PATCH', { read })
+      await request('message', 'PATCH', { id, read })
       setMessages(list => list.map(item => item.id === id ? { ...item, read } : item))
     })
   }
@@ -260,7 +260,7 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
   function removeMessage({ id, name }) {
     if (!window.confirm('Permanently delete this message from ' + name + '?')) return
     run(async () => {
-      await request('messages/' + id, 'DELETE')
+      await request('message', 'DELETE', { id })
       setMessages(list => list.filter(item => item.id !== id))
       setOpenId(null)
     }, 'Message deleted.')

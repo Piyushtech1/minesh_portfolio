@@ -12,14 +12,19 @@ export function mountMessages(api, { store, requireAdmin }) {
   api.get('/messages', requireAdmin, async (req, res) => {
     res.json(await store.listMessages())
   })
-  api.patch('/messages/:id', requireAdmin, async (req, res) => {
+  async function updateRead(req, res) {
     if (typeof req.body?.read !== 'boolean') throw httpError(400, 'Specify the read status.')
-    const message = await store.setMessageRead(req.params.id, req.body.read)
+    const message = await store.setMessageRead(req.params.id || req.body.id, req.body.read)
     if (!message) throw httpError(404, 'Message not found.')
     res.json(message)
-  })
-  api.delete('/messages/:id', requireAdmin, async (req, res) => {
-    if (!await store.deleteMessage(req.params.id)) throw httpError(404, 'Message not found.')
+  }
+  async function remove(req, res) {
+    if (!await store.deleteMessage(req.params.id || req.body?.id)) throw httpError(404, 'Message not found.')
     res.json({ ok: true })
-  })
+  }
+  // Flat paths also work on hosts that do not route nested serverless URLs.
+  api.patch('/message', requireAdmin, updateRead)
+  api.delete('/message', requireAdmin, remove)
+  api.patch('/messages/:id', requireAdmin, updateRead)
+  api.delete('/messages/:id', requireAdmin, remove)
 }
