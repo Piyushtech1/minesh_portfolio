@@ -17,7 +17,6 @@ export default defineConfig({
     proxy: {
       '/api': { ...api },
       '/uploads': { ...api },
-      '/images': { ...api },
     },
 
     fs: {

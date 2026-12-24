@@ -9,8 +9,7 @@
     }
   },
   "rewrites": [
-    { "source": "/uploads/:file", "destination": "/api/media/uploads/:file" },
-    { "source": "/images/:file", "destination": "/api/media/images/:file" },
+    { "source": "/uploads/:file", "destination": "/api/media?file=:file" },
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/about", "destination": "/index.html" },
     { "source": "/projects/:path*", "destination": "/index.html" },

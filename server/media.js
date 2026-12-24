@@ -109,8 +109,9 @@ export function createR2Media({ accountId, bucket, accessKeyId, secretAccessKey,
       const prefix = Buffer.from(await result.Body.transformToByteArray())
       if (uploadExtension(type, prefix) !== extname(file).slice(1)) throw httpError(400, 'Invalid upload.')
     },
-    async signedRead(folder, file) {
-      return getSignedUrl(client, new GetObjectCommand(object(folder, file)), { expiresIn: 3600 })
+    async signedRead(folder, file, { head = false } = {}) {
+      const command = head ? new HeadObjectCommand(object(folder, file)) : new GetObjectCommand(object(folder, file))
+      return getSignedUrl(client, command, { expiresIn: 3600 })
     },
     async seed({ imagesDir, dataDir, includeUploads = false }) {
       await seedFolder('images', imagesDir)
