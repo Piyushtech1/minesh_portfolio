@@ -9,7 +9,12 @@ async function send(token, path, method = 'GET', data, keepalive = false) {
     options.body = file ? data : JSON.stringify(data)
   }
 
-  const response = await fetch(apiUrl('/api/' + path), options)
+  let response
+  try {
+    response = await fetch(apiUrl('/api/' + path), options)
+  } catch {
+    throw new Error('Cannot reach the portfolio server. Check your connection and try again.')
+  }
   const result = await response.json().catch(() => null)
   if (!response.ok || result === null) {
     const error = new Error(result?.error || 'Cannot reach the portfolio server. Please try again.')
@@ -41,9 +46,14 @@ export function createAdminClient() {
     if (path === 'upload' && data instanceof File) {
       const ticket = await send(token, 'upload-url', 'POST', { type: data.type, size: data.size })
       if (ticket.direct) {
-        const upload = await fetch(ticket.url, {
-          method: 'PUT', headers: { 'Content-Type': data.type, 'If-None-Match': '*' }, body: data,
-        })
+        let upload
+        try {
+          upload = await fetch(ticket.url, {
+            method: 'PUT', headers: { 'Content-Type': data.type, 'If-None-Match': '*' }, body: data,
+          })
+        } catch {
+          throw new Error('Cannot reach Cloudflare R2. Check the bucket CORS policy for this site and try again.')
+        }
         if (!upload.ok) throw new Error('R2 upload failed. Check the bucket CORS settings.')
         result = await send(token, 'upload-complete', 'POST', { file: ticket.file, type: data.type, size: data.size })
       } else result = await send(token, path, method, data)
