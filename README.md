@@ -22,7 +22,7 @@ Open the local URL printed by Vite. The default is http://127.0.0.1:5173/ and Vi
 5. In **Projects** and **Services**, replace the three sample projects and edit the service descriptions. The first project category appears in its case study title. All project categories become filters. Use the arrows to reorder items and save your edits.
 6. Check **Inbox** for contact enquiries. The form saves each message on the server. **Reply** opens your default email application. The server does not send email notifications.
 
-The image upload formats are PNG, JPEG, WebP and GIF. Each image or PDF can be up to 8 MB. Uploaded files are publicly accessible through their generated URLs. Only upload files you intend to share.
+The image upload formats are PNG, JPEG, WebP and GIF. Each image or PDF can be up to 8 MB. MP4 and WebM videos can be up to 500 MB. Uploaded files are publicly accessible through their generated URLs. Only upload files you intend to share.
 
 ## Build and test
 

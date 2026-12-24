@@ -21,7 +21,7 @@ export function mediaType(folder, file) {
 
 export function byteLimit(type) {
   if (!Object.values(formats).includes(type)) throw httpError(415, 'Unsupported file type.')
-  return (type.startsWith('video/') ? 75 : 8) * 1024 * 1024
+  return (type.startsWith('video/') ? 500 : 8) * 1024 * 1024
 }
 
 export function uploadExtension(type, data) {

@@ -32,7 +32,7 @@ export function handleError(error, req, res, next) {
   if (error.type === 'entity.parse.failed') message = 'Invalid JSON.'
   else if (status === 413) {
     message = res.locals.uploadType
-      ? 'Choose an image or PDF up to 8 MB, or a video up to 75 MB.'
+      ? 'Choose an image or PDF up to 8 MB, or a video up to 500 MB.'
       : 'Request is too large.'
   } else if (status === 404) message = 'Not found.'
   else if (error.expose && !error.type && status < 500) message = error.message

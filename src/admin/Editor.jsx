@@ -5,7 +5,7 @@ import { mediaUrl } from '../api'
 const formats = {
   image: { types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], label: 'PNG, JPEG, WebP or GIF', limit: 8 },
   pdf: { types: ['application/pdf'], label: 'PDF', limit: 8 },
-  video: { types: ['video/mp4', 'video/webm'], label: 'MP4 or WebM', limit: 75 },
+  video: { types: ['video/mp4', 'video/webm'], label: 'MP4 or WebM', limit: 500 },
 }
 const blank = {
   project: { title: '', categories: [], image: '', video: '', brief: '', deliverables: '', colors: ['#6931eb'] },
