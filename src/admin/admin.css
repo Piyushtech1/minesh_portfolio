@@ -299,3 +299,11 @@
   .adm-layout { grid-template-columns: minmax(0, 1fr); }
   .adm-sidebar { min-height: auto; border-right: 0; border-bottom: var(--adm-stroke); }
 }
+.adm-category-manager { margin-bottom: 18px; }
+.adm-category-manager p { margin: 6px 0 14px; }
+.adm-category-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.adm-category-controls > .adm-actions { margin-top: 10px; }
+.adm-category-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 5px 4px 12px; border: 1px solid #ddd2ee; border-radius: 24px; background: #ffffff87; }
+.adm-category-chip .adm-icon { width: 27px; height: 27px; padding: 5px; }
+.adm-category-input, .adm-field select { font: inherit; background: #fffc; border: 1px solid #ddd2ee; border-radius: 13px; padding: 11px 14px; min-width: 0; }
+.adm-field select { width: 100%; }

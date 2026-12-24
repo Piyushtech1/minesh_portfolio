@@ -75,7 +75,7 @@ export function parsePortfolio(body) {
     title: field(page?.title, 'Page title', 100),
     intro: field(page?.intro, 'Page introduction', 500),
   })
-  return {
+  const parsed = {
     pages: {
       home: { image: media(pages?.home?.image) },
       projects: pageText(pages?.projects),
@@ -97,7 +97,7 @@ export function parsePortfolio(body) {
     },
     projects: entries(body.projects, 'Projects', 100, project => ({
       video: media(project.video ?? '', 'video/'),
-      categories: list(project.categories, 'Categories', 1, 20, value => field(value, 'Category', 80)),
+      categories: list(project.categories, 'Categories', 0, 20, value => field(value, 'Category', 80)),
       brief: field(project.brief, 'Brief', 5000),
       deliverables: field(project.deliverables, 'Deliverables', 5000),
       colors: list(project.colors, 'Colors', 1, 12, color => {
@@ -121,5 +121,17 @@ export function parsePortfolio(body) {
       details: field(service.details, 'Details', 5000),
     })),
   }
+  const names = new Map()
+  const add = name => {
+    const key = name.toLocaleLowerCase('en-US')
+    if (!names.has(key)) names.set(key, name)
+    return names.get(key)
+  }
+  list(body.projectCategories ?? [], 'Project categories', 0, 200, value => field(value, 'Category', 80)).forEach(add)
+  parsed.projects = parsed.projects.map(project => ({
+    ...project, categories: [...new Set(project.categories.map(add))],
+  }))
+  if (names.size > 200) throw httpError(400, 'Use at most 200 project categories.')
+  return { ...parsed, projectCategories: [...names.values()] }
 }
 

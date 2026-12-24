@@ -134,6 +134,80 @@ function splitList(value) {
   return [...new Set(value.split(',').map(part => part.trim()).filter(Boolean))]
 }
 
+const categoryKey = value => value.toLocaleLowerCase('en-US')
+
+function CustomCategory({ onAdd, onCancel }) {
+  const [name, setName] = useState('')
+  function submit() {
+    if (!name.trim()) return
+    onAdd(name.trim())
+    setName('')
+  }
+  return <div className="adm-actions adm-wide">
+    <input className="adm-category-input" aria-label="Custom category name" placeholder="Category name"
+      maxLength={80} value={name} onChange={event => setName(event.target.value)}
+      onKeyDown={event => {
+        if (event.key === 'Enter') { event.preventDefault(); submit() }
+      }} />
+    <button type="button" className="adm-btn" disabled={!name.trim()} onClick={submit}><Plus /> Add</button>
+    {onCancel && <button type="button" className="adm-icon" aria-label="Cancel custom category" onClick={onCancel}><X /></button>}
+  </div>
+}
+
+export function CategoryManager({ categories, projects, onSave, busy }) {
+  function add(name) {
+    if (categories.some(value => categoryKey(value) === categoryKey(name))) return
+    onSave(projects, 'Category added.', { projectCategories: [...categories, name] })
+  }
+  function remove(name) {
+    const count = projects.filter(project => project.categories.includes(name)).length
+    if (!window.confirm('Remove “' + name + '” from the category list and ' + count + ' project(s)?')) return
+    const next = projects.map(project => ({
+      ...project, categories: project.categories.filter(value => value !== name),
+    }))
+    onSave(next, 'Category removed.', { projectCategories: categories.filter(value => value !== name) })
+  }
+  return <section className="adm-panel adm-category-manager">
+    <h2>Project categories</h2>
+    <p>Manage the categories available in project dropdowns. Removing one also removes it from all projects.</p>
+    <fieldset disabled={busy} className="adm-category-controls">
+      {categories.length > 0 && <div className="adm-actions">
+        {categories.map(name => <span className="adm-category-chip" key={name}>{name}
+          <button type="button" className="adm-icon" aria-label={'Remove category ' + name} onClick={() => remove(name)}><X /></button>
+        </span>)}
+      </div>}
+      <CustomCategory onAdd={add} />
+    </fieldset>
+  </section>
+}
+
+function CategorySelect({ selected, categories, onChange }) {
+  const [custom, setCustom] = useState(false)
+  function add(name) {
+    const existing = [...categories, ...selected].find(value => categoryKey(value) === categoryKey(name))
+    if (!existing || !selected.includes(existing)) onChange([...selected, existing || name])
+    setCustom(false)
+  }
+  return <div className="adm-field adm-wide">
+    <label htmlFor="adm-category-select">Project categories</label>
+    <select id="adm-category-select" value="" disabled={selected.length >= 20} onChange={event => {
+      if (event.target.value === '__custom__') setCustom(true)
+      else if (event.target.value) add(categories[Number(event.target.value)])
+    }}>
+      <option value="">Select a category</option>
+      {categories.map((name, index) => !selected.includes(name) && <option key={name} value={String(index)}>{name}</option>)}
+      <option value="__custom__">+ Custom category</option>
+    </select>
+    {custom && selected.length < 20 && <CustomCategory onAdd={add} onCancel={() => setCustom(false)} />}
+    <div className="adm-actions">
+      {selected.map((name, index) => <span className="adm-category-chip" key={name}>{name}
+        <button type="button" className="adm-icon" aria-label={'Remove ' + name} onClick={() => onChange(selected.filter((_, i) => i !== index))}><X /></button>
+      </span>)}
+    </div>
+    <small>The first selected category appears in the project title.</small>
+  </div>
+}
+
 export function MediaEditor({ kind, content, index, onSave, onCancel, onDirty, busy, run, request }) {
   const video = kind === 'video'
   const [draft, setDraft] = useState(() => content[index] || {
@@ -239,12 +313,11 @@ export function PagesEditor({ pages, onSave, onProfile, onDirty, busy, run, requ
   )
 }
 
-export function Editor({ content, item, index, onSave, onCancel, onDirty, busy, run, request }) {
+export function Editor({ content, item, index, categories = [], onSave, onCancel, onDirty, busy, run, request }) {
   const [draft, setDraft] = useState(() => {
     const value = item ? (content[index] || blank[item]) : content
-    if (item === 'service') return value
-    const key = item ? 'categories' : 'skills'
-    return { ...value, [key]: value[key].join(', ') }
+    if (item) return value
+    return { ...value, skills: value.skills.join(', ') }
   })
 
   function change(key, value) {
@@ -281,11 +354,12 @@ export function Editor({ content, item, index, onSave, onCancel, onDirty, busy, 
       run(() => { throw new Error('Upload an image for this ' + item + '.') })
       return
     }
-    if (item === 'project') record.categories = splitList(record.categories)
+    if (item === 'project' && record.categories.length > 20) return
     const next = [...content]
     if (index < 0) next.push({ ...record, id: createId(record.title, item, content) })
     else next[index] = record
-    onSave(next, 'Saved “' + record.title + '”.')
+    onSave(next, 'Saved “' + record.title + '”.', item === 'project'
+      ? { projectCategories: [...categories, ...record.categories.filter(name => !categories.includes(name))] } : {})
   }
 
   return (
@@ -320,7 +394,7 @@ export function Editor({ content, item, index, onSave, onCancel, onDirty, busy, 
               <div className="adm-wide">{media('video', 'Project video (optional)', 'video')}</div>
               {draft.video && <video className="adm-wide adm-video" src={mediaUrl(draft.video)}
                 playsInline preload="metadata" controls aria-label="Project video preview" />}
-              {field('categories', 'Categories, separated by commas', 1640, { wide: true })}
+              <CategorySelect selected={draft.categories} categories={categories} onChange={value => change('categories', value)} />
               {field('brief', 'Project brief', 5000, { rows: 4 })}
               {field('deliverables', 'Deliverables', 5000, { rows: 3 })}
               <Palette colors={draft.colors} onChange={colors => change('colors', colors)} />

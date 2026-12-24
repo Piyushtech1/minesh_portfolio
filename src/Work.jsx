@@ -54,7 +54,7 @@ export function ProjectDetail({ project }) {
     <section className="detail-page">
       <div className="detail-main">
         <a href="#/projects" className="all-projects"><span className="circle"><ArrowLeft /></span> All Projects</a>
-        <h1>{title} – {categories[0]}</h1>
+        <h1>{title}{categories[0] && ' – ' + categories[0]}</h1>
         <button className={'case-cover' + (categories[0] === 'Editorial' ? ' editorial' : '')}
           style={{ backgroundColor: colors[0] }} aria-label={'View full artwork for ' + title}
           onClick={() => preview.current.showModal()}>

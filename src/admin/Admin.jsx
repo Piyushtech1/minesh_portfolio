@@ -4,7 +4,7 @@ import {
   Folder, Image, Video, Inbox, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut,
   Mail, MailOpen, PanelsTopLeft, Plus, RotateCw, Shapes, Trash2, UserRound, X,
 } from 'lucide-react'
-import { Collection, Editor, PagesEditor, MediaEditor } from './Editor'
+import { CategoryManager, Collection, Editor, PagesEditor, MediaEditor } from './Editor'
 import { createAdminClient } from './api'
 import './admin.css'
 
@@ -232,9 +232,9 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
     onExit(false)
   }
 
-  function save(value, success) {
+  function save(value, success, extra = {}) {
     run(async () => {
-      const saved = await request('portfolio', 'PUT', { ...data, [section]: value })
+      const saved = await request('portfolio', 'PUT', { ...data, [section]: value, ...extra })
       setData(saved)
       onSave(saved)
       setDirty(false)
@@ -319,12 +319,15 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
         {section === 'account' && <Security run={run} busy={busy} request={request} username={username} onUpdate={setUsername} />}
         {section === 'pages' && <PagesEditor pages={data.pages} onSave={save} onProfile={() => navigate('profile')}
           onDirty={() => setDirty(true)} busy={busy} run={run} request={request} />}
+        {section === 'projects' && !editing && <CategoryManager categories={data.projectCategories || []}
+          projects={data.projects} onSave={save} busy={busy} />}
         {showList && <Collection rows={data[section] || []} item={page.item} onEdit={index => navigate(section, index)}
           onSave={save} busy={busy} />}
         {editing && ['images', 'videos'].includes(section) && <MediaEditor key={section + editIndex}
           kind={page.item} content={data[section] || []} index={editIndex} onSave={save}
           onCancel={() => navigate(section)} onDirty={() => setDirty(true)} busy={busy} run={run} request={request} />}
         {((editing && !['images', 'videos'].includes(section)) || section === 'profile') && <Editor key={section} content={data[section]}
+          categories={data.projectCategories || []}
           item={page.item} index={editIndex} onCancel={() => navigate(section)} onSave={save}
           onDirty={() => setDirty(true)} busy={busy} run={run} request={request} />}
       </main>
