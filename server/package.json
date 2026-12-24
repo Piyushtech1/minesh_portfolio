@@ -1,0 +1,21 @@
+{
+  "name": "minesh-portfolio-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js --local",
+    "test": "node --test *.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
+    "bcrypt": "^6.0.0",
+    "express": "^5.1.0",
+    "mongodb": "^7.10.1"
+  }
+}

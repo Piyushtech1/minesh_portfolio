@@ -1,0 +1,88 @@
+{
+  "images": [],
+  "videos": [],
+  "pages": {
+    "home": { "image": "/images/hero.webp" },
+    "projects": {
+      "title": "Selected work.",
+      "intro": "A collection of brand, packaging and visual design projects."
+    },
+    "services": {
+      "title": "What I do.",
+      "intro": "Design services to help your brand grow."
+    },
+    "contact": {
+      "title": "Let’s talk.",
+      "intro": "Have a project in mind? I’d love to hear about it.\nLet’s create something great together.",
+      "image": "/images/arch.webp"
+    }
+  },
+  "profile": {
+    "name": "Minesh",
+    "role": "Graphic Designer",
+    "tagline": "Creating bold brand identities, impactful packaging and visual stories that connect.",
+    "bio": "I’m a graphic designer from India, focused on brand identity, packaging and art direction. I bring ideas to life through expressive type, colour and playful 3D forms.",
+    "skills": ["Brand Identity", "Packaging", "Art Direction", "Typography", "Editorial", "3D & Visualisation"],
+    "portrait": "/images/portrait.webp",
+    "cv": "",
+    "email": "",
+    "instagram": "",
+    "behance": "",
+    "linkedin": ""
+  },
+  "projects": [
+    {
+      "id": "soda",
+      "title": "SODA",
+      "categories": ["Brand Identity", "Packaging", "Art Direction"],
+      "image": "/images/soda.webp",
+      "video": "",
+      "brief": "A fresh identity for a sparkling citrus drink. The slanted wordmark gives the cans a sense of movement, while the two-tone palette makes each flavour easy to spot on the shelf.",
+      "deliverables": "Wordmark, can packaging, brand guidelines, art direction and launch visuals.",
+      "colors": ["#ff6c00", "#fff0d5", "#c59aff", "#39166e"]
+    },
+    {
+      "id": "type-culture",
+      "title": "Type Culture",
+      "categories": ["Editorial", "Typography", "Art Direction"],
+      "image": "/images/type-culture.webp",
+      "video": "",
+      "brief": "A poster series that plays with how we read a word. Tight line breaks and heavy italic type set the pace, with translucent shapes drawing the eye between letters.",
+      "deliverables": "Typographic direction, poster series, print layouts and digital artwork.",
+      "colors": ["#270a42", "#a981e9", "#dcbaff", "#fff5ff"]
+    },
+    {
+      "id": "folia",
+      "title": "Folia",
+      "categories": ["Packaging", "Brand Identity"],
+      "image": "/images/folia.webp",
+      "video": "",
+      "brief": "A botanical skincare range with a quiet presence. Layered leaf illustrations wrap around the carton, bringing the ingredients into view from every angle.",
+      "deliverables": "Brand identity, botanical illustrations, carton design and product imagery.",
+      "colors": ["#0b3217", "#62812a", "#cfdb78", "#faf4d8"]
+    }
+  ],
+  "services": [
+    {
+      "id": "brand-identity",
+      "title": "Brand Identity",
+      "image": "/images/star.webp",
+      "description": "From strategy and logo design to a complete visual identity for your brand.",
+      "details": "We’ll start with your audience and what sets your brand apart. I’ll develop a logo, colour palette, type system and practical guidelines so your team can use the identity across print and digital."
+    },
+    {
+      "id": "packaging",
+      "title": "Packaging",
+      "image": "/images/cube.webp",
+      "description": "Distinctive, shelf-ready packaging that brings your brand story to life.",
+      "details": "I’ll map out the range, explore packaging concepts and refine the labels, typography and illustrations. You’ll get product mockups and print-ready artwork built to your supplier’s specifications."
+    },
+    {
+      "id": "art-direction",
+      "title": "Art Direction",
+      "image": "/images/rings.webp",
+      "description": "Creative direction and visual storytelling for campaigns, products and brand experiences.",
+      "details": "We’ll define the look of your campaign with a concept, moodboard and shot list. I’ll guide composition, styling and colour through production, then bring the final images together for launch."
+    }
+  ]
+}

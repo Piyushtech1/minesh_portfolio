@@ -1,0 +1,125 @@
+import { httpError } from './errors.js'
+import { mediaType } from './media.js'
+
+export { httpError }
+
+function field(value, label, limit, optional = false) {
+  if (typeof value !== 'string' || (!optional && !value.trim())) {
+    throw httpError(400, `${label} is required.`)
+  }
+  if (value.trim().length > limit) {
+    throw httpError(400, `${label} must be ${limit} characters or fewer.`)
+  }
+  return value.trim()
+}
+
+function email(value, optional = false) {
+  const address = field(value, 'Email', 254, optional)
+  if (address && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+    throw httpError(400, 'Enter a valid email address.')
+  }
+  return address
+}
+
+export function parseMessage(body) {
+  return {
+    name: field(body?.name, 'Name', 100),
+    email: email(body?.email),
+    message: field(body?.message, 'Message', 5000),
+  }
+}
+
+function social(value, label) {
+  const link = field(value, label, 1000, true)
+  if (!link) return ''
+  const url = URL.parse(link)
+  if (!url || url.protocol !== 'https:' || url.username || url.password) {
+    throw httpError(400, `Use an HTTPS link for ${label}.`)
+  }
+  return url.href
+}
+
+function media(value, type = 'image/') {
+  if (type !== 'image/' && value === '') return ''
+  const path = field(value, 'Media path', 500)
+  const match = path.match(/^\/(images|uploads)\/([^/]+)$/)
+  if (!match || !mediaType(match[1], match[2])?.startsWith(type)) {
+    throw httpError(400, 'Choose an uploaded file of the correct type.')
+  }
+  return path
+}
+
+function list(values, label, min, max, parse) {
+  if (!Array.isArray(values) || values.length < min || values.length > max) {
+    throw httpError(400, `${label} must have between ${min} and ${max} items.`)
+  }
+  return values.map(parse)
+}
+
+function entries(values, label, max, parseDetails) {
+  const ids = new Set()
+  return list(values, label, 0, max, item => {
+    const id = field(item?.id, 'ID', 100)
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || ids.has(id)) {
+      throw httpError(400, `${label} must have unique, lowercase URL slugs.`)
+    }
+    ids.add(id)
+    return { id, title: field(item.title, 'Title', 160), image: media(item.image), ...parseDetails(item) }
+  })
+}
+
+export function parsePortfolio(body) {
+  const profile = body?.profile
+  const pages = body?.pages
+  const pageText = page => ({
+    title: field(page?.title, 'Page title', 100),
+    intro: field(page?.intro, 'Page introduction', 500),
+  })
+  return {
+    pages: {
+      home: { image: media(pages?.home?.image) },
+      projects: pageText(pages?.projects),
+      services: pageText(pages?.services),
+      contact: { ...pageText(pages?.contact), image: media(pages.contact.image) },
+    },
+    profile: {
+      name: field(profile?.name, 'Name', 100),
+      role: field(profile.role, 'Role', 100),
+      tagline: field(profile.tagline, 'Tagline', 500),
+      bio: field(profile.bio, 'Bio', 3000),
+      skills: list(profile.skills, 'Skills', 1, 30, value => field(value, 'Skill', 80)),
+      portrait: media(profile.portrait),
+      cv: media(profile.cv, 'application/pdf'),
+      email: email(profile.email, true),
+      instagram: social(profile.instagram, 'Instagram'),
+      behance: social(profile.behance, 'Behance'),
+      linkedin: social(profile.linkedin, 'LinkedIn'),
+    },
+    projects: entries(body.projects, 'Projects', 100, project => ({
+      video: media(project.video ?? '', 'video/'),
+      categories: list(project.categories, 'Categories', 1, 20, value => field(value, 'Category', 80)),
+      brief: field(project.brief, 'Brief', 5000),
+      deliverables: field(project.deliverables, 'Deliverables', 5000),
+      colors: list(project.colors, 'Colors', 1, 12, color => {
+        if (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) {
+          throw httpError(400, 'Enter a six-digit hex color, e.g. #5622ff.')
+        }
+        return color
+      }),
+    })),
+    images: entries(body.images ?? [], 'Images', 200, item => ({
+      description: field(item.description, 'Description', 2000, true),
+    })),
+    videos: entries(body.videos ?? [], 'Videos', 200, item => {
+      if (!['short', 'long'].includes(item.format)) throw httpError(400, 'Choose short or long video.')
+      const video = media(item.video, 'video/')
+      if (!video) throw httpError(400, 'Upload a video.')
+      return { video, format: item.format, description: field(item.description, 'Description', 2000, true) }
+    }),
+    services: entries(body.services, 'Services', 40, service => ({
+      description: field(service.description, 'Description', 1000),
+      details: field(service.details, 'Details', 5000),
+    })),
+  }
+}
+

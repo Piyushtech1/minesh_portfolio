@@ -1,0 +1,11 @@
+.env
+.env.*
+**/.env
+**/.env.*
+data/
+.local/
+.git/
+node_modules/
+dist/
+*.zip
+*.log

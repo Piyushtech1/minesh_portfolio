@@ -1,0 +1,341 @@
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, FileText, ImagePlus, Pencil, Plus, Save, Trash2, Upload, Video, X } from 'lucide-react'
+import { mediaUrl } from '../api'
+
+const formats = {
+  image: { types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'], label: 'PNG, JPEG, WebP or GIF', limit: 8 },
+  pdf: { types: ['application/pdf'], label: 'PDF', limit: 8 },
+  video: { types: ['video/mp4', 'video/webm'], label: 'MP4 or WebM', limit: 75 },
+}
+const blank = {
+  project: { title: '', categories: [], image: '', video: '', brief: '', deliverables: '', colors: ['#6931eb'] },
+  service: { title: '', image: '', description: '', details: '' },
+}
+
+function createId(title, item, rows) {
+  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 90).replace(/^-|-$/g, '') || item
+  let id = base
+  for (let i = 2; rows.some(row => row.id === id); i++) id = base + '-' + i
+  return id
+}
+
+export function Collection({ rows, item, onEdit, onSave, busy }) {
+  function move(index, by) {
+    const next = [...rows]
+    const [record] = next.splice(index, 1)
+    next.splice(index + by, 0, record)
+    onSave(next, 'Order updated.')
+  }
+
+  function remove(row) {
+    if (window.confirm('Permanently delete “' + row.title + '” from your portfolio?')) {
+      onSave(rows.filter(entry => entry.id !== row.id), 'Deleted “' + row.title + '”.')
+    }
+  }
+
+  if (!rows.length) return <div className="adm-panel adm-empty">
+    <h2>No {item}s yet</h2>
+    <p>Add your first {item} to display it on your portfolio.</p>
+  </div>
+
+  return <div className="adm-rows">
+    {rows.map((row, index) => (
+      <article className="adm-row adm-panel" key={row.id}>
+        <img src={mediaUrl(row.image)} alt="" className={item === 'service' ? 'adm-contain' : ''} />
+        <div className="adm-ellipsis">
+          <h3 className="adm-ellipsis">{row.title}</h3>
+          <p className="adm-ellipsis">{row.categories?.join(', ') || row.description}</p>
+        </div>
+        <div className="adm-actions">
+          <button className="adm-icon" disabled={busy || !index} title="Move up"
+            aria-label={'Move ' + row.title + ' up'} onClick={() => move(index, -1)}><ArrowUp /></button>
+          <button className="adm-icon" disabled={busy || index === rows.length - 1} title="Move down"
+            aria-label={'Move ' + row.title + ' down'} onClick={() => move(index, 1)}><ArrowDown /></button>
+          <button className="adm-btn" disabled={busy} aria-label={'Edit ' + row.title}
+            onClick={() => onEdit(index)}><Pencil /> Edit</button>
+          <button className="adm-icon adm-danger" disabled={busy} title="Delete"
+            aria-label={'Delete ' + row.title} onClick={() => remove(row)}><Trash2 /></button>
+        </div>
+      </article>
+    ))}
+  </div>
+}
+
+function UploadField({ label, value, onChange, run, request, kind = 'image' }) {
+  const format = formats[kind]
+  const [uploading, setUploading] = useState(false)
+  const url = value && mediaUrl(value)
+  function upload(event) {
+    const file = event.target.files[0]
+    if (!file) return
+    event.target.value = ''
+    run(async () => {
+      if (!format.types.includes(file.type)) throw new Error('Please choose a ' + format.label + ' file.')
+      if (!file.size || file.size > format.limit * 1024 * 1024) throw new Error('Choose a nonempty file of up to ' + format.limit + ' MB.')
+      setUploading(true)
+      try {
+        const result = await request('upload', 'POST', file)
+        onChange(result.url)
+      } finally {
+        setUploading(false)
+      }
+    }, 'Uploaded. Save changes to publish.')
+  }
+
+  return (
+    <div className="adm-upload">
+      <div className="adm-preview">
+        {kind === 'pdf' ? <FileText /> : kind === 'video' ? <Video /> : url ? <img src={url} alt={label} /> : <ImagePlus />}
+      </div>
+      <div>
+        <strong>{label}</strong>
+        <p>{format.label} up to {format.limit} MB</p>
+        <div className="adm-actions">
+          <label className="adm-btn adm-file">
+            <Upload /> {uploading ? 'Uploading…' : value ? 'Replace' : 'Upload'}
+            <input type="file" accept={format.types.join(',')} onChange={upload}
+              aria-label={(value ? 'Replace ' : 'Upload ') + label} />
+          </label>
+          {url && <a href={url} className="adm-link" target="_blank" rel="noreferrer">{kind === 'pdf' ? 'Download' : 'View'}</a>}
+          {kind !== 'image' && url && <button type="button" className="adm-link adm-danger"
+            onClick={() => onChange('')}>Remove</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Palette({ colors, onChange }) {
+  function update(index, value) {
+    onChange(colors.map((color, i) => i === index ? value : color))
+  }
+
+  return <div className="adm-field adm-wide">
+    Color palette
+    <div className="adm-actions">
+      {colors.map((color, index) => (
+        <div key={index} className="adm-color">
+          <input type="color" aria-label={'Color ' + (index + 1)}
+            value={/^#[a-f0-9]{6}$/i.test(color) ? color : '#000000'} onChange={e => update(index, e.target.value)} />
+          <input type="text" aria-label={'Hex code ' + (index + 1)} value={color}
+            pattern="#[0-9a-fA-F]{6}" title="Use six hex digits like #6931eb" maxLength={7} required
+            onChange={e => update(index, e.target.value)} />
+          <button type="button" className="adm-icon" aria-label={'Remove color ' + (index + 1)}
+            disabled={colors.length === 1} onClick={() => onChange(colors.filter((_, i) => i !== index))}><X /></button>
+        </div>
+      ))}
+      {colors.length < 12 && <button type="button" className="adm-btn"
+        onClick={() => onChange([...colors, '#6931eb'])}><Plus /> Add color</button>}
+    </div>
+  </div>
+}
+
+function splitList(value) {
+  return [...new Set(value.split(',').map(part => part.trim()).filter(Boolean))]
+}
+
+export function MediaEditor({ kind, content, index, onSave, onCancel, onDirty, busy, run, request }) {
+  const video = kind === 'video'
+  const [draft, setDraft] = useState(() => content[index] || {
+    title: '', image: '', description: '', ...(video ? { video: '', format: 'short' } : {}),
+  })
+  function change(key, value) {
+    setDraft(previous => ({ ...previous, [key]: value }))
+    onDirty()
+  }
+  function submit(event) {
+    event.preventDefault()
+    if (!draft.image || (video && !draft.video)) {
+      run(() => { throw new Error(video ? 'Upload a thumbnail and video.' : 'Upload an image.') })
+      return
+    }
+    const record = { ...draft, title: draft.title.trim(), description: draft.description.trim() }
+    if (!record.title) return
+    const next = [...content]
+    if (index < 0) next.push({ ...record, id: createId(record.title, kind, content) })
+    else next[index] = record
+    onSave(next, 'Saved “' + record.title + '”.')
+  }
+  return <form onSubmit={submit}>
+    <fieldset className="adm-editor" disabled={busy}>
+      <section className="adm-panel adm-form-grid">
+        <label className="adm-field adm-wide">Title
+          <input required maxLength={160} value={draft.title} onChange={e => change('title', e.target.value)} />
+        </label>
+        <div className="adm-wide">
+          <UploadField label={video ? 'Video thumbnail' : 'Image'} value={draft.image} run={run}
+            request={request} onChange={value => change('image', value)} />
+        </div>
+        {video && <>
+          <label className="adm-field adm-wide">Video format
+            <select value={draft.format} onChange={e => change('format', e.target.value)}>
+              <option value="short">Short form</option><option value="long">Long form</option>
+            </select>
+          </label>
+          <div className="adm-wide">
+            <UploadField label="Video file" kind="video" value={draft.video} run={run}
+              request={request} onChange={value => change('video', value)} />
+          </div>
+          {draft.video && <video className="adm-wide adm-video" src={mediaUrl(draft.video)}
+            poster={mediaUrl(draft.image)} controls playsInline preload="metadata" />}
+        </>}
+        <label className="adm-field adm-wide">Description
+          <textarea maxLength={2000} rows={4} value={draft.description}
+            onChange={e => change('description', e.target.value)} />
+        </label>
+      </section>
+      <div className="adm-actions">
+        <button className="adm-btn adm-primary"><Save /> Save changes</button>
+        <button type="button" className="adm-btn" onClick={onCancel}>Cancel</button>
+      </div>
+    </fieldset>
+  </form>
+}
+
+export function PagesEditor({ pages, onSave, onProfile, onDirty, busy, run, request }) {
+  const [draft, setDraft] = useState(pages)
+
+  function change(page, key, value) {
+    setDraft(previous => ({ ...previous, [page]: { ...previous[page], [key]: value } }))
+    onDirty()
+  }
+
+  function artwork(page, label) {
+    return <div className="adm-wide">
+      <UploadField label={label} value={draft[page].image} run={run} request={request}
+        onChange={value => change(page, 'image', value)} />
+    </div>
+  }
+
+  return (
+    <form onSubmit={event => { event.preventDefault(); onSave(draft, 'Pages updated.') }}>
+      <fieldset className="adm-editor" disabled={busy}>
+        <section className="adm-panel adm-form-grid">
+          <h2 className="adm-wide">Home &amp; About</h2>
+          {artwork('home', 'Home artwork')}
+          <p className="adm-wide">Edit your name, role, introduction, biography, portrait and CV in{' '}
+            <button type="button" className="adm-link" onClick={onProfile}>Profile</button>.</p>
+        </section>
+        {['projects', 'services', 'contact'].map(page => (
+          <section key={page} className="adm-panel adm-form-grid">
+            <h2 className="adm-wide">{page[0].toUpperCase() + page.slice(1)}</h2>
+            <label className="adm-field adm-wide">Heading
+              <input required value={draft[page].title} maxLength={100} onChange={e => change(page, 'title', e.target.value)} />
+            </label>
+            <div className="adm-field adm-wide">
+              <label htmlFor={'intro-' + page}>Introduction</label>
+              <textarea id={'intro-' + page} rows={2} maxLength={500} required
+                value={draft[page].intro} onChange={e => change(page, 'intro', e.target.value)} />
+            </div>
+            {page === 'contact' && artwork('contact', 'Contact artwork')}
+          </section>
+        ))}
+        <div className="adm-actions">
+          <button type="submit" className="adm-btn adm-primary"><Save /> Save changes</button>
+          {busy && <span role="status">Working…</span>}
+        </div>
+      </fieldset>
+    </form>
+  )
+}
+
+export function Editor({ content, item, index, onSave, onCancel, onDirty, busy, run, request }) {
+  const [draft, setDraft] = useState(() => {
+    const value = item ? (content[index] || blank[item]) : content
+    if (item === 'service') return value
+    const key = item ? 'categories' : 'skills'
+    return { ...value, [key]: value[key].join(', ') }
+  })
+
+  function change(key, value) {
+    setDraft(previous => ({ ...previous, [key]: value }))
+    onDirty()
+  }
+
+  function field(key, label, maxLength, { rows, type = 'text', optional, wide, placeholder } = {}) {
+    const attrs = {
+      id: 'adm-' + key, value: draft[key], onChange: e => change(key, e.target.value), maxLength,
+      required: !optional, placeholder,
+    }
+    return <div key={key} className={'adm-field' + (rows || wide ? ' adm-wide' : '')}>
+      <label htmlFor={attrs.id}>{label} {optional && <small>(optional)</small>}</label>
+      {rows ? <textarea rows={rows} {...attrs} /> : <input type={type} {...attrs}
+        pattern={type === 'url' ? 'https://.+' : undefined} title={type === 'url' ? 'Use an https:// link' : undefined} />}
+    </div>
+  }
+
+  function media(key, label, kind) {
+    return <UploadField value={draft[key]} label={label} kind={kind} run={run} request={request}
+      onChange={url => change(key, url)} />
+  }
+
+  function submit(event) {
+    event.preventDefault()
+    const record = Object.fromEntries(Object.entries(draft).map(([key, value]) =>
+      [key, typeof value === 'string' ? value.trim() : value]))
+    if (!item) {
+      onSave({ ...record, skills: splitList(record.skills) }, 'Profile updated.')
+      return
+    }
+    if (!record.image) {
+      run(() => { throw new Error('Upload an image for this ' + item + '.') })
+      return
+    }
+    if (item === 'project') record.categories = splitList(record.categories)
+    const next = [...content]
+    if (index < 0) next.push({ ...record, id: createId(record.title, item, content) })
+    else next[index] = record
+    onSave(next, 'Saved “' + record.title + '”.')
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <fieldset disabled={busy} className="adm-editor">
+        {!item ? <>
+          <section className="adm-panel adm-form-grid">
+            <h2 className="adm-wide">About you</h2>
+            {field('name', 'Display name', 100)}
+            {field('role', 'Job title', 100)}
+            {field('tagline', 'Home introduction', 500, { rows: 2 })}
+            {field('bio', 'Biography', 3000, { rows: 4 })}
+            {field('skills', 'Skills, separated by commas', 2460, { wide: true })}
+          </section>
+          <section className="adm-panel adm-form-grid">
+            <h2 className="adm-wide">Portrait & CV</h2>
+            {media('portrait', 'Portrait')}
+            {media('cv', 'CV', 'pdf')}
+            {!draft.cv && <p className="adm-wide">Your profile is used to generate a CV until you upload one.</p>}
+          </section>
+          <section className="adm-panel adm-form-grid">
+            <h2 className="adm-wide">Contact details</h2>
+            {field('email', 'Email', 254, { optional: true, type: 'email' })}
+            {['Instagram', 'Behance', 'LinkedIn'].map(label =>
+              field(label.toLowerCase(), label, 1000, { optional: true, type: 'url', placeholder: 'https://' }))}
+          </section>
+        </> : (
+          <section className="adm-panel adm-form-grid">
+            <div className="adm-wide">{media('image', item === 'project' ? 'Cover image' : 'Service image')}</div>
+            {field('title', 'Title', 160, { wide: true })}
+            {item === 'project' ? <>
+              <div className="adm-wide">{media('video', 'Project video (optional)', 'video')}</div>
+              {draft.video && <video className="adm-wide adm-video" src={mediaUrl(draft.video)}
+                playsInline preload="metadata" controls aria-label="Project video preview" />}
+              {field('categories', 'Categories, separated by commas', 1640, { wide: true })}
+              {field('brief', 'Project brief', 5000, { rows: 4 })}
+              {field('deliverables', 'Deliverables', 5000, { rows: 3 })}
+              <Palette colors={draft.colors} onChange={colors => change('colors', colors)} />
+            </> : <>
+              {field('description', 'Short description', 1000, { rows: 3 })}
+              {field('details', 'Service details', 5000, { rows: 5 })}
+            </>}
+          </section>
+        )}
+        <div className="adm-actions">
+          <button type="submit" className="adm-btn adm-primary"><Save /> Save changes</button>
+          {item && <button type="button" className="adm-btn" onClick={onCancel}>Cancel</button>}
+          {busy && <span role="status">Working…</span>}
+        </div>
+      </fieldset>
+    </form>
+  )
+}
