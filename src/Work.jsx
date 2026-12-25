@@ -98,12 +98,6 @@ export function ProjectDetail({ project }) {
           ))}
         </ul>
       </aside>
-      {project.video && (
-        <video className="project-video" aria-label={title + ' project video'} controls controlsList="nodownload" playsInline
-          preload="metadata" poster={mediaUrl(image)} src={mediaUrl(project.video)}>
-          <a href={mediaUrl(project.video)}>Watch the project video</a>
-        </video>
-      )}
       {images.length > 1 && <section className="project-gallery" aria-label="Project gallery">
         <h2>Project gallery</h2>
         <div className="project-gallery-grid">
@@ -113,6 +107,15 @@ export function ProjectDetail({ project }) {
           </button>)}
         </div>
       </section>}
+      {project.video && (
+        <section className="project-video-section" aria-label="Project video">
+          <h2>Project video</h2>
+          <video className="project-video" aria-label={title + ' project video'} controls controlsList="nodownload" playsInline
+            preload="metadata" poster={mediaUrl(image)} src={mediaUrl(project.video)}>
+            <a href={mediaUrl(project.video)}>Watch the project video</a>
+          </video>
+        </section>
+      )}
     </section>
   )
 }
