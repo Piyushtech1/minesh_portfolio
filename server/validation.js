@@ -109,13 +109,15 @@ export function parsePortfolio(body) {
       }),
     })),
     images: entries(body.images ?? [], 'Images', 200, item => ({
+      category: field(item.category ?? '', 'Category', 80, true),
       description: field(item.description, 'Description', 2000, true),
     })),
     videos: entries(body.videos ?? [], 'Videos', 200, item => {
       if (!['short', 'long'].includes(item.format)) throw httpError(400, 'Choose short or long video.')
       const video = media(item.video, 'video/')
       if (!video) throw httpError(400, 'Upload a video.')
-      return { video, format: item.format, description: field(item.description, 'Description', 2000, true) }
+      return { video, format: item.format, category: field(item.category ?? '', 'Category', 80, true),
+        description: field(item.description, 'Description', 2000, true) }
     }),
     services: entries(body.services, 'Services', 40, service => ({
       description: field(service.description, 'Description', 1000),
@@ -133,6 +135,23 @@ export function parsePortfolio(body) {
     ...project, categories: [...new Set(project.categories.map(add))],
   }))
   if (names.size > 200) throw httpError(400, 'Use at most 200 project categories.')
-  return { ...parsed, projectCategories: [...names.values()] }
+  function mediaCategories(values, items) {
+    const categories = new Map()
+    function register(name) {
+      if (!name) return ''
+      const key = name.toLocaleLowerCase('en-US')
+      if (!categories.has(key)) categories.set(key, name)
+      return categories.get(key)
+    }
+    list(values ?? [], 'Media categories', 0, 200, value => field(value, 'Category', 80)).forEach(register)
+    items.forEach(item => { item.category = register(item.category) })
+    if (categories.size > 200) throw httpError(400, 'Use at most 200 categories per gallery.')
+    return [...categories.values()]
+  }
+  const imageCategories = mediaCategories(body.imageCategories, parsed.images)
+  const videoCategories = Object.fromEntries(['short', 'long'].map(format => [
+    format, mediaCategories(body.videoCategories?.[format], parsed.videos.filter(item => item.format === format)),
+  ]))
+  return { ...parsed, projectCategories: [...names.values()], imageCategories, videoCategories }
 }
 

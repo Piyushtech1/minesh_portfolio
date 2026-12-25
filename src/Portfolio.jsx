@@ -166,8 +166,9 @@ export function Portfolio({ portfolio, route }) {
             ? <ProjectDetail project={project} />
             : <Projects content={content.projects} projects={projects} filter={route.params.get('filter')} />)}
           {page === 'services' && <Services content={content.services} services={services} />}
-          {page === 'images' && <Gallery items={portfolio.images || []} kind="image" />}
-          {page === 'videos' && <Gallery items={portfolio.videos || []} kind="video" />}
+          {page === 'images' && <Gallery items={portfolio.images || []} kind="image" categories={portfolio.imageCategories || []} />}
+          {page === 'videos' && <Gallery items={portfolio.videos || []} kind="video"
+            videoCategories={portfolio.videoCategories || { short: [], long: [] }} />}
           {page === 'contact' && <Contact content={content.contact} profile={profile} service={service} />}
         </main>
       </div>

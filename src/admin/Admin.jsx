@@ -4,7 +4,7 @@ import {
   Folder, Image, Video, Inbox, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut,
   Mail, MailOpen, PanelsTopLeft, Plus, RotateCw, Shapes, Trash2, UserRound, X,
 } from 'lucide-react'
-import { CategoryManager, Collection, Editor, PagesEditor, MediaEditor } from './Editor'
+import { CategoryManager, Collection, Editor, PagesEditor, MediaEditor, MediaCategoryManager } from './Editor'
 import { createAdminClient } from './api'
 import './admin.css'
 
@@ -321,10 +321,14 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
           onDirty={() => setDirty(true)} busy={busy} run={run} request={request} />}
         {section === 'projects' && !editing && <CategoryManager categories={data.projectCategories || []}
           projects={data.projects} onSave={save} busy={busy} />}
+        {['images', 'videos'].includes(section) && !editing && <MediaCategoryManager kind={page.item}
+          items={data[section] || []} imageCategories={data.imageCategories || []}
+          videoCategories={data.videoCategories || { short: [], long: [] }} onSave={save} busy={busy} />}
         {showList && <Collection rows={data[section] || []} item={page.item} onEdit={index => navigate(section, index)}
           onSave={save} busy={busy} />}
         {editing && ['images', 'videos'].includes(section) && <MediaEditor key={section + editIndex}
           kind={page.item} content={data[section] || []} index={editIndex} onSave={save}
+          imageCategories={data.imageCategories || []} videoCategories={data.videoCategories || { short: [], long: [] }}
           onCancel={() => navigate(section)} onDirty={() => setDirty(true)} busy={busy} run={run} request={request} />}
         {((editing && !['images', 'videos'].includes(section)) || section === 'profile') && <Editor key={section} content={data[section]}
           categories={data.projectCategories || []}

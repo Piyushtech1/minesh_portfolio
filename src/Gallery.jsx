@@ -27,11 +27,16 @@ function Preview({ item, video, onClose }) {
   </dialog>
 }
 
-export function Gallery({ items, kind }) {
+export function Gallery({ items, kind, categories = [], videoCategories = { short: [], long: [] } }) {
   const video = kind === 'video'
   const [format, setFormat] = useState('all')
+  const [category, setCategory] = useState('')
   const [selected, setSelected] = useState(null)
-  const visible = video && format !== 'all' ? items.filter(item => item.format === format) : items
+  const available = video
+    ? format === 'all' ? [...new Set([...videoCategories.short, ...videoCategories.long])] : videoCategories[format]
+    : categories
+  const visible = items.filter(item => (!video || format === 'all' || item.format === format)
+    && (!category || item.category === category))
   return <section className="work-page gallery-page">
     <div className="section-intro">
       <Badge>{video ? 'Video gallery' : 'Image gallery'}</Badge>
@@ -39,7 +44,12 @@ export function Gallery({ items, kind }) {
       <p>{video ? 'Explore short and long form motion work.' : 'Explore the image collection.'}</p>
       {video && <div className="filters" aria-label="Video format">
         {[['all', 'All'], ['short', 'Short form'], ['long', 'Long form']].map(([value, label]) =>
-          <button key={value} className="chip" aria-pressed={format === value} onClick={() => setFormat(value)}>{label}</button>)}
+          <button key={value} className="chip" aria-pressed={format === value}
+            onClick={() => { setFormat(value); setCategory('') }}>{label}</button>)}
+      </div>}
+      {available.length > 0 && <div className="filters" aria-label="Gallery categories">
+        {['', ...available].map(value => <button key={value} className="chip" aria-pressed={category === value}
+          onClick={() => setCategory(value)}>{value || 'All categories'}</button>)}
       </div>}
     </div>
     <div className="cards">
@@ -50,7 +60,9 @@ export function Gallery({ items, kind }) {
           {video && <span className="gallery-play"><Play fill="currentColor" /></span>}
         </div>
         <div className="project-label">
-          <div><h2>{item.title}</h2>{video && <p>{item.format === 'short' ? 'Short form' : 'Long form'}</p>}</div>
+          <div><h2>{item.title}</h2>{(video || item.category) && <p>
+            {[video && (item.format === 'short' ? 'Short form' : 'Long form'), item.category].filter(Boolean).join(' · ')}
+          </p>}</div>
           <span className="circle"><ArrowUpRight /></span>
         </div>
       </button>)}

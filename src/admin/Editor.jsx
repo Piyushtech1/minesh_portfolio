@@ -236,11 +236,85 @@ function CategorySelect({ selected, categories, onChange }) {
   </div>
 }
 
-export function MediaEditor({ kind, content, index, onSave, onCancel, onDirty, busy, run, request }) {
+export function MediaCategoryManager({ kind, items, imageCategories, videoCategories, onSave, busy }) {
+  const video = kind === 'video'
+  const [format, setFormat] = useState('short')
+  const [editing, setEditing] = useState(null)
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const categories = video ? videoCategories[format] : imageCategories
+  function saveCategories(next, updated, message) {
+    const extra = video
+      ? { videoCategories: { ...videoCategories, [format]: next } }
+      : { imageCategories: next }
+    onSave(updated, message, extra)
+  }
+  function duplicate(value, except) {
+    return categories.some(entry => entry !== except && categoryKey(entry) === categoryKey(value))
+  }
+  function add(value) {
+    if (duplicate(value)) { setError('This category already exists.'); return }
+    if (categories.length >= 200) { setError('The category limit has been reached.'); return }
+    setError('')
+    saveCategories([...categories, value], items, 'Category added.')
+  }
+  function rename() {
+    const value = name.trim()
+    if (!value) return
+    if (duplicate(value, editing)) { setError('This category already exists.'); return }
+    const updated = items.map(item => item.category === editing && (!video || item.format === format)
+      ? { ...item, category: value } : item)
+    saveCategories(categories.map(entry => entry === editing ? value : entry), updated, 'Category updated.')
+    setEditing(null)
+    setError('')
+  }
+  function remove(value) {
+    if (!window.confirm('Delete “' + value + '”? Items will remain in the gallery without a category.')) return
+    const updated = items.map(item => item.category === value && (!video || item.format === format)
+      ? { ...item, category: '' } : item)
+    saveCategories(categories.filter(entry => entry !== value), updated, 'Category deleted.')
+    setEditing(null)
+    setError('')
+  }
+  return <section className="adm-panel adm-category-manager">
+    <h2>{video ? 'Video' : 'Image'} categories</h2>
+    <p>{video ? 'Manage separate categories for each video format.' : 'Manage categories for the image gallery.'}</p>
+    <fieldset disabled={busy} className="adm-category-controls">
+      {video && <label className="adm-field">Video format
+        <select value={format} onChange={event => { setFormat(event.target.value); setEditing(null); setError('') }}>
+          <option value="short">Short form</option><option value="long">Long form</option>
+        </select>
+      </label>}
+      <div className="adm-actions">
+        {categories.map(value => editing === value
+          ? <div className="adm-actions" key={value}>
+              <input className="adm-category-input" aria-label="New category name" maxLength={80} value={name}
+                onChange={event => setName(event.target.value)} onKeyDown={event => {
+                  if (event.key === 'Enter') { event.preventDefault(); rename() }
+                }} />
+              <button type="button" className="adm-btn" disabled={!name.trim()} onClick={rename}><Save /> Save</button>
+              <button type="button" className="adm-icon" aria-label="Cancel rename" onClick={() => { setEditing(null); setError('') }}><X /></button>
+            </div>
+          : <span className="adm-category-chip" key={value}>{value}
+              <button type="button" className="adm-icon" aria-label={'Rename ' + value}
+                onClick={() => { setEditing(value); setName(value); setError('') }}><Pencil /></button>
+              <button type="button" className="adm-icon" aria-label={'Delete ' + value} onClick={() => remove(value)}><Trash2 /></button>
+            </span>)}
+      </div>
+      <CustomCategory onAdd={add} />
+      {error && <p role="alert">{error}</p>}
+    </fieldset>
+  </section>
+}
+
+export function MediaEditor({ kind, content, index, imageCategories = [], videoCategories = { short: [], long: [] },
+  onSave, onCancel, onDirty, busy, run, request }) {
   const video = kind === 'video'
   const [draft, setDraft] = useState(() => content[index] || {
-    title: '', image: '', description: '', ...(video ? { video: '', format: 'short' } : {}),
+    title: '', image: '', description: '', category: '', ...(video ? { video: '', format: 'short' } : {}),
   })
+  const [custom, setCustom] = useState(false)
+  const categories = video ? videoCategories[draft.format] : imageCategories
   function change(key, value) {
     setDraft(previous => ({ ...previous, [key]: value }))
     onDirty()
@@ -256,7 +330,9 @@ export function MediaEditor({ kind, content, index, onSave, onCancel, onDirty, b
     const next = [...content]
     if (index < 0) next.push({ ...record, id: createId(record.title, kind, content) })
     else next[index] = record
-    onSave(next, 'Saved “' + record.title + '”.')
+    const updated = record.category && !categories.includes(record.category) ? [...categories, record.category] : categories
+    const extra = video ? { videoCategories: { ...videoCategories, [record.format]: updated } } : { imageCategories: updated }
+    onSave(next, 'Saved “' + record.title + '”.', extra)
   }
   return <form onSubmit={submit}>
     <fieldset className="adm-editor" disabled={busy}>
@@ -270,7 +346,11 @@ export function MediaEditor({ kind, content, index, onSave, onCancel, onDirty, b
         </div>
         {video && <>
           <label className="adm-field adm-wide">Video format
-            <select value={draft.format} onChange={e => change('format', e.target.value)}>
+            <select value={draft.format} onChange={e => {
+              setDraft(previous => ({ ...previous, format: e.target.value, category: '' }))
+              setCustom(false)
+              onDirty()
+            }}>
               <option value="short">Short form</option><option value="long">Long form</option>
             </select>
           </label>
@@ -281,6 +361,25 @@ export function MediaEditor({ kind, content, index, onSave, onCancel, onDirty, b
           {draft.video && <video className="adm-wide adm-video" src={mediaUrl(draft.video)}
             poster={mediaUrl(draft.image)} controls playsInline preload="metadata" />}
         </>}
+        <div className="adm-field adm-wide">
+          <label htmlFor="media-category">Category</label>
+          <select id="media-category" value={custom ? '__custom__' : !draft.category ? '-1'
+            : categories.includes(draft.category) ? String(categories.indexOf(draft.category)) : '__new__'}
+            onChange={event => {
+              if (event.target.value === '__custom__') setCustom(true)
+              else { setCustom(false); change('category', event.target.value === '-1' ? '' : categories[Number(event.target.value)]) }
+            }}>
+            <option value="-1">Uncategorized</option>
+            {categories.map((value, i) => <option key={value} value={String(i)}>{value}</option>)}
+            {draft.category && !categories.includes(draft.category) && <option value="__new__" disabled>{draft.category}</option>}
+            <option value="__custom__">+ Custom category</option>
+          </select>
+          {custom && <CustomCategory onAdd={value => {
+            const existing = categories.find(name => categoryKey(name) === categoryKey(value))
+            change('category', existing || value)
+            setCustom(false)
+          }} onCancel={() => setCustom(false)} />}
+        </div>
         <label className="adm-field adm-wide">Description
           <textarea maxLength={2000} rows={4} value={draft.description}
             onChange={e => change('description', e.target.value)} />
