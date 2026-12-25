@@ -401,3 +401,10 @@ body {
     margin: 20px 0 30px;
   }
 }
+.project-gallery { grid-column: 1 / -1; min-width: 0; }
+.project-gallery h2 { margin: 0 0 16px; }
+.project-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; align-items: start; }
+.project-gallery-image { display: block; width: 100%; padding: 0; border: var(--rim); border-radius: 18px; overflow: hidden; background: #f4eaff; cursor: zoom-in; }
+.project-gallery-image img { display: block; width: 100%; height: auto; max-height: 65svh; object-fit: contain; }
+.artwork img { display: block; margin: auto; }
+.artwork-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; }

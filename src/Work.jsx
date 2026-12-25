@@ -50,6 +50,15 @@ export function Projects({ projects, filter, content }) {
 export function ProjectDetail({ project }) {
   const { title, categories, image, brief, deliverables, colors } = project
   const preview = useRef(null)
+  const [activeImage, setActiveImage] = useState(0)
+  const images = [...new Set([image, ...(project.gallery || [])])]
+  function openImage(index) {
+    setActiveImage(index)
+    preview.current.showModal()
+  }
+  function step(direction) {
+    setActiveImage(index => (index + direction + images.length) % images.length)
+  }
   return (
     <section className="detail-page">
       <div className="detail-main">
@@ -57,14 +66,23 @@ export function ProjectDetail({ project }) {
         <h1>{title}{categories[0] && ' – ' + categories[0]}</h1>
         <button className={'case-cover' + (categories[0] === 'Editorial' ? ' editorial' : '')}
           style={{ backgroundColor: colors[0] }} aria-label={'View full artwork for ' + title}
-          onClick={() => preview.current.showModal()}>
+          onClick={() => openImage(0)}>
           <img src={mediaUrl(image)} alt={title + ' — ' + categories.join(', ')} />
           <span className="circle"><Maximize2 /></span>
         </button>
         <dialog ref={preview} className="artwork" aria-label={title + ' artwork'}
-          onClick={event => { if (event.target === preview.current) preview.current.close() }}>
-          <img src={mediaUrl(image)} alt={title + ' — ' + categories.join(', ')} />
+          onClick={event => { if (event.target === preview.current) preview.current.close() }}
+          onKeyDown={event => {
+            if (event.key === 'ArrowLeft') step(-1)
+            if (event.key === 'ArrowRight') step(1)
+          }}>
+          <img src={mediaUrl(images[activeImage])} alt={title + ' — image ' + (activeImage + 1)} />
           <button className="circle" aria-label="Close" onClick={() => preview.current.close()}><X /></button>
+          {images.length > 1 && <div className="artwork-navigation">
+            <button className="button" onClick={() => step(-1)} aria-label="Previous image"><ArrowLeft /></button>
+            <span aria-live="polite">{activeImage + 1} / {images.length}</span>
+            <button className="button" onClick={() => step(1)} aria-label="Next image"><ArrowRight /></button>
+          </div>}
         </dialog>
       </div>
       <aside className="glass">
@@ -86,6 +104,15 @@ export function ProjectDetail({ project }) {
           <a href={mediaUrl(project.video)}>Watch the project video</a>
         </video>
       )}
+      {images.length > 1 && <section className="project-gallery" aria-label="Project gallery">
+        <h2>Project gallery</h2>
+        <div className="project-gallery-grid">
+          {images.slice(1).map((url, index) => <button key={url} className="project-gallery-image"
+            aria-label={'View project image ' + (index + 2)} onClick={() => openImage(index + 1)}>
+            <img src={mediaUrl(url)} alt={title + ' — image ' + (index + 2)} loading="lazy" />
+          </button>)}
+        </div>
+      </section>}
     </section>
   )
 }

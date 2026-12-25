@@ -8,7 +8,7 @@ const formats = {
   video: { types: ['video/mp4', 'video/webm'], label: 'MP4 or WebM', limit: 500 },
 }
 const blank = {
-  project: { title: '', categories: [], image: '', video: '', brief: '', deliverables: '', colors: ['#6931eb'] },
+  project: { title: '', categories: [], image: '', gallery: [], video: '', brief: '', deliverables: '', colors: ['#6931eb'] },
   service: { title: '', image: '', description: '', details: '' },
 }
 
@@ -103,6 +103,34 @@ function UploadField({ label, value, onChange, run, request, kind = 'image' }) {
       </div>
     </div>
   )
+}
+
+function ProjectGalleryEditor({ images, onChange, run, request }) {
+  function move(index, direction) {
+    const next = [...images]
+    const [image] = next.splice(index, 1)
+    next.splice(index + direction, 0, image)
+    onChange(next)
+  }
+  return <section className="adm-wide adm-project-gallery">
+    <h2>Project gallery</h2>
+    <p>Extra images appear inside the project. The project list uses only the cover image.</p>
+    <div className="adm-gallery-list">
+      {images.map((image, index) => <div className="adm-gallery-item" key={image}>
+        <img src={mediaUrl(image)} alt={'Gallery image ' + (index + 1)} />
+        <div className="adm-actions">
+          <button type="button" className="adm-icon" aria-label="Move image up" disabled={!index}
+            onClick={() => move(index, -1)}><ArrowUp /></button>
+          <button type="button" className="adm-icon" aria-label="Move image down" disabled={index === images.length - 1}
+            onClick={() => move(index, 1)}><ArrowDown /></button>
+          <button type="button" className="adm-icon adm-danger" aria-label="Remove gallery image"
+            onClick={() => onChange(images.filter((_, i) => i !== index))}><Trash2 /></button>
+        </div>
+      </div>)}
+    </div>
+    {images.length < 30 && <UploadField label="Add gallery image" value="" run={run} request={request}
+      onChange={url => { if (!images.includes(url)) onChange([...images, url]) }} />}
+  </section>
 }
 
 function Palette({ colors, onChange }) {
@@ -395,6 +423,8 @@ export function Editor({ content, item, index, categories = [], onSave, onCancel
               {draft.video && <video className="adm-wide adm-video" src={mediaUrl(draft.video)}
                 playsInline preload="metadata" controls aria-label="Project video preview" />}
               <CategorySelect selected={draft.categories} categories={categories} onChange={value => change('categories', value)} />
+              <ProjectGalleryEditor images={draft.gallery || []} onChange={value => change('gallery', value)}
+                run={run} request={request} />
               {field('brief', 'Project brief', 5000, { rows: 4 })}
               {field('deliverables', 'Deliverables', 5000, { rows: 3 })}
               <Palette colors={draft.colors} onChange={colors => change('colors', colors)} />

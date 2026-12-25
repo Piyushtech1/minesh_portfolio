@@ -97,6 +97,7 @@ export function parsePortfolio(body) {
     },
     projects: entries(body.projects, 'Projects', 100, project => ({
       video: media(project.video ?? '', 'video/'),
+      gallery: [...new Set(list(project.gallery ?? [], 'Project gallery', 0, 30, value => media(value)))],
       categories: list(project.categories, 'Categories', 0, 20, value => field(value, 'Category', 80)),
       brief: field(project.brief, 'Brief', 5000),
       deliverables: field(project.deliverables, 'Deliverables', 5000),

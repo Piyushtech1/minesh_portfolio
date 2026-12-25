@@ -307,3 +307,8 @@
 .adm-category-chip .adm-icon { width: 27px; height: 27px; padding: 5px; }
 .adm-category-input, .adm-field select { font: inherit; background: #fffc; border: 1px solid #ddd2ee; border-radius: 13px; padding: 11px 14px; min-width: 0; }
 .adm-field select { width: 100%; }
+.adm-project-gallery { min-width: 0; }
+.adm-project-gallery > p { margin: 6px 0 14px; }
+.adm-gallery-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.adm-gallery-item { min-width: 0; padding: 8px; border: var(--adm-stroke); border-radius: 14px; background: #ffffff70; }
+.adm-gallery-item img { display: block; width: 100%; height: 110px; object-fit: contain; border-radius: 9px; margin-bottom: 6px; }
