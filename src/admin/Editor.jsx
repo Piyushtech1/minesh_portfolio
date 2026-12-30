@@ -8,7 +8,7 @@ const formats = {
   video: { types: ['video/mp4', 'video/webm'], label: 'MP4 or WebM', limit: 500 },
 }
 const blank = {
-  project: { title: '', categories: [], image: '', gallery: [], video: '', brief: '', deliverables: '', colors: ['#6931eb'] },
+  project: { title: '', categories: [], image: '', gallery: [], video: '', videos: [], brief: '', deliverables: '', colors: ['#6931eb'] },
   service: { title: '', image: '', description: '', details: '' },
 }
 
@@ -130,6 +130,35 @@ function ProjectGalleryEditor({ images, onChange, run, request }) {
     </div>
     {images.length < 30 && <UploadField label="Add gallery image" value="" run={run} request={request}
       onChange={url => { if (!images.includes(url)) onChange([...images, url]) }} />}
+  </section>
+}
+
+function ProjectVideoEditor({ videos, onChange, run, request }) {
+  function move(index, direction) {
+    const next = [...videos]
+    const [video] = next.splice(index, 1)
+    next.splice(index + direction, 0, video)
+    onChange(next)
+  }
+  return <section className="adm-wide adm-project-gallery">
+    <h2>Project videos</h2>
+    <p>Videos appear after the project gallery. Each MP4 or WebM can be up to 500 MB.</p>
+    <div className="adm-gallery-list">
+      {videos.map((video, index) => <div className="adm-gallery-item" key={video}>
+        <video className="adm-video" src={mediaUrl(video)} controls playsInline preload="none"
+          aria-label={'Project video ' + (index + 1)} />
+        <div className="adm-actions">
+          <button type="button" className="adm-icon" aria-label="Move video up" disabled={!index}
+            onClick={() => move(index, -1)}><ArrowUp /></button>
+          <button type="button" className="adm-icon" aria-label="Move video down" disabled={index === videos.length - 1}
+            onClick={() => move(index, 1)}><ArrowDown /></button>
+          <button type="button" className="adm-icon adm-danger" aria-label="Remove project video"
+            onClick={() => onChange(videos.filter((_, i) => i !== index))}><Trash2 /></button>
+        </div>
+      </div>)}
+    </div>
+    {videos.length < 20 && <UploadField label="Add project video" kind="video" value="" run={run} request={request}
+      onChange={url => { if (!videos.includes(url)) onChange([...videos, url]) }} />}
   </section>
 }
 
@@ -443,6 +472,7 @@ export function PagesEditor({ pages, onSave, onProfile, onDirty, busy, run, requ
 export function Editor({ content, item, index, categories = [], onSave, onCancel, onDirty, busy, run, request }) {
   const [draft, setDraft] = useState(() => {
     const value = item ? (content[index] || blank[item]) : content
+    if (item === 'project') return { ...value, videos: value.videos ?? (value.video ? [value.video] : []) }
     if (item) return value
     return { ...value, skills: value.skills.join(', ') }
   })
@@ -482,6 +512,7 @@ export function Editor({ content, item, index, categories = [], onSave, onCancel
       return
     }
     if (item === 'project' && record.categories.length > 20) return
+    if (item === 'project') record.video = record.videos[0] || ''
     const next = [...content]
     if (index < 0) next.push({ ...record, id: createId(record.title, item, content) })
     else next[index] = record
@@ -518,11 +549,10 @@ export function Editor({ content, item, index, categories = [], onSave, onCancel
             <div className="adm-wide">{media('image', item === 'project' ? 'Cover image' : 'Service image')}</div>
             {field('title', 'Title', 160, { wide: true })}
             {item === 'project' ? <>
-              <div className="adm-wide">{media('video', 'Project video (optional)', 'video')}</div>
-              {draft.video && <video className="adm-wide adm-video" src={mediaUrl(draft.video)}
-                playsInline preload="metadata" controls aria-label="Project video preview" />}
               <CategorySelect selected={draft.categories} categories={categories} onChange={value => change('categories', value)} />
               <ProjectGalleryEditor images={draft.gallery || []} onChange={value => change('gallery', value)}
+                run={run} request={request} />
+              <ProjectVideoEditor videos={draft.videos} onChange={value => change('videos', value)}
                 run={run} request={request} />
               {field('brief', 'Project brief', 5000, { rows: 4 })}
               {field('deliverables', 'Deliverables', 5000, { rows: 3 })}

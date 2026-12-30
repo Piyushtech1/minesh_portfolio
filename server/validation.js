@@ -95,19 +95,28 @@ export function parsePortfolio(body) {
       behance: social(profile.behance, 'Behance'),
       linkedin: social(profile.linkedin, 'LinkedIn'),
     },
-    projects: entries(body.projects, 'Projects', 100, project => ({
-      video: media(project.video ?? '', 'video/'),
-      gallery: [...new Set(list(project.gallery ?? [], 'Project gallery', 0, 30, value => media(value)))],
-      categories: list(project.categories, 'Categories', 0, 20, value => field(value, 'Category', 80)),
-      brief: field(project.brief, 'Brief', 5000),
-      deliverables: field(project.deliverables, 'Deliverables', 5000),
-      colors: list(project.colors, 'Colors', 1, 12, color => {
-        if (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) {
-          throw httpError(400, 'Enter a six-digit hex color, e.g. #5622ff.')
-        }
-        return color
-      }),
-    })),
+    projects: entries(body.projects, 'Projects', 100, project => {
+      const legacyVideo = project.video ? [project.video] : []
+      const videos = [...new Set(list(project.videos ?? legacyVideo, 'Project videos', 0, 20, value => {
+        const path = media(value, 'video/')
+        if (!path) throw httpError(400, 'Choose a video file.')
+        return path
+      }))]
+      return {
+        video: videos[0] || '',
+        videos,
+        gallery: [...new Set(list(project.gallery ?? [], 'Project gallery', 0, 30, value => media(value)))],
+        categories: list(project.categories, 'Categories', 0, 20, value => field(value, 'Category', 80)),
+        brief: field(project.brief, 'Brief', 5000),
+        deliverables: field(project.deliverables, 'Deliverables', 5000),
+        colors: list(project.colors, 'Colors', 1, 12, color => {
+          if (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)) {
+            throw httpError(400, 'Enter a six-digit hex color, e.g. #5622ff.')
+          }
+          return color
+        }),
+      }
+    }),
     images: entries(body.images ?? [], 'Images', 200, item => ({
       category: field(item.category ?? '', 'Category', 80, true),
       description: field(item.description, 'Description', 2000, true),

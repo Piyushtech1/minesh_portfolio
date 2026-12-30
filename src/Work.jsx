@@ -52,6 +52,7 @@ export function ProjectDetail({ project }) {
   const preview = useRef(null)
   const [activeImage, setActiveImage] = useState(0)
   const images = [...new Set([image, ...(project.gallery || [])])]
+  const videos = project.videos ?? (project.video ? [project.video] : [])
   function openImage(index) {
     setActiveImage(index)
     preview.current.showModal()
@@ -107,13 +108,18 @@ export function ProjectDetail({ project }) {
           </button>)}
         </div>
       </section>}
-      {project.video && (
-        <section className="project-video-section" aria-label="Project video">
-          <h2>Project video</h2>
-          <video className="project-video" aria-label={title + ' project video'} controls controlsList="nodownload" playsInline
-            preload="metadata" poster={mediaUrl(image)} src={mediaUrl(project.video)}>
-            <a href={mediaUrl(project.video)}>Watch the project video</a>
-          </video>
+      {videos.length > 0 && (
+        <section className="project-video-section" aria-label="Project videos">
+          <h2>Project videos</h2>
+          <div className="project-video-list">
+            {videos.map((video, index) => <div className="project-video-item" key={video}>
+              <h3>Video {index + 1}</h3>
+              <video className="project-video" aria-label={title + ' video ' + (index + 1)} controls controlsList="nodownload" playsInline
+                preload="none" poster={mediaUrl(image)} src={mediaUrl(video)}>
+                <a href={mediaUrl(video)}>Watch the project video</a>
+              </video>
+            </div>)}
+          </div>
         </section>
       )}
     </section>

@@ -425,6 +425,9 @@ body {
 .project-video-section { grid-column: 1 / -1; min-width: 0; }
 .project-video-section h2 { margin: 0 0 16px; }
 .project-video-section .project-video { margin-inline: auto; }
+.project-video-list { display: grid; gap: 20px; }
+.project-video-item { min-width: 0; }
+.project-video-item h3 { margin: 0 0 8px; font-size: clamp(16px, 1.6cqw, 22px); }
 .artwork { background: radial-gradient(ellipse at top left, #fff8ff, transparent 70%), linear-gradient(135deg, #e9d8ff, #bb9aef); }
 .artwork img { display: block; margin: auto; }
 .artwork-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; }
