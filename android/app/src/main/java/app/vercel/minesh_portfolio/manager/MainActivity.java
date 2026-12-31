@@ -34,6 +34,9 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final String HOST = "minesh-portfolio.vercel.app";
     private static final String HOME = "https://" + HOST + "/#/";
+    private static final String[] ROUTES = {"", "about", "projects", "images", "videos", "services", "contact"};
+    private static final int[] PAGE_NAMES = {R.string.home, R.string.about, R.string.projects,
+            R.string.images, R.string.videos, R.string.services, R.string.contact};
     private static final int PICK_UPLOAD = 100;
     private static final String[] UPLOAD_TYPES = {
             "image/png", "image/jpeg", "image/gif", "image/webp",
@@ -72,10 +75,13 @@ public final class MainActivity extends Activity {
         findViewById(R.id.menu).setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, v);
             menu.getMenu().add(0, 1, 0, R.string.manage).setCheckable(true).setChecked(preview == null);
-            menu.getMenu().add(0, 2, 1, R.string.preview).setCheckable(true).setChecked(preview != null);
+            for (int i = 0; i < ROUTES.length; i++) {
+                menu.getMenu().add(0, i + 2, i + 1, PAGE_NAMES[i]).setCheckable(true)
+                        .setChecked(preview != null && pageIndex(preview.web.getUrl()) == i);
+            }
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) showAdmin();
-                else if (item.getItemId() == 2) showPreview();
+                else if (item.getItemId() >= 2) showPage(item.getItemId() - 2);
                 return true;
             });
             menu.show();
@@ -86,6 +92,21 @@ public final class MainActivity extends Activity {
 
     private Page current() { return preview == null ? admin : preview; }
 
+    private int pageIndex(String url) {
+        if (url == null) return 0;
+        String fragment = Uri.parse(url).getFragment();
+        String route = fragment == null ? "" : fragment.replaceFirst("^/", "").split("[/?]", 2)[0];
+        for (int i = 0; i < ROUTES.length; i++) if (ROUTES[i].equals(route)) return i;
+        return 0;
+    }
+
+    private void showPage(int index) {
+        if (index < 0 || index >= ROUTES.length) return;
+        showPreview();
+        preview.navigate(HOME + ROUTES[index]);
+        ((TextView) findViewById(R.id.current_page)).setText(PAGE_NAMES[index]);
+    }
+
     private void showPreview() {
         if (preview != null) return;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
@@ -93,8 +114,7 @@ public final class MainActivity extends Activity {
         admin.web.onPause();
         admin.container.setVisibility(View.GONE);
         preview = new Page(false);
-        ((TextView) findViewById(R.id.current_page)).setText(R.string.preview);
-        preview.load();
+        ((TextView) findViewById(R.id.current_page)).setText(R.string.home);
     }
 
     private void showAdmin() {
@@ -135,6 +155,7 @@ public final class MainActivity extends Activity {
         final WebView web = new WebView(MainActivity.this);
         final View error = getLayoutInflater().inflate(R.layout.offline, container, false);
         final boolean managing;
+        String destination;
 
         @SuppressLint("SetJavaScriptEnabled")
         Page(boolean managing) {
@@ -144,7 +165,7 @@ public final class MainActivity extends Activity {
             container.addView(error);
             View retry = error.findViewById(R.id.retry);
             retry.setSelected(true);
-            retry.setOnClickListener(v -> load());
+            retry.setOnClickListener(v -> { if (destination == null) load(); else navigate(destination); });
             web.setSaveEnabled(false);
             web.setBackgroundColor(0xfff3ecff);
             web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -163,9 +184,14 @@ public final class MainActivity extends Activity {
         }
 
         void load() {
+            navigate(managing ? HOME + "admin" : HOME);
+        }
+
+        void navigate(String url) {
+            destination = url;
             error.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
-            web.loadUrl(managing ? HOME + "admin" : HOME);
+            web.loadUrl(url);
         }
 
         void failed() {
@@ -182,12 +208,18 @@ public final class MainActivity extends Activity {
             if (request.isForMainFrame()) failed();
         }
 
+        @Override public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            if (!managing && preview == this && url != null && trusted(Uri.parse(url))) {
+                ((TextView) findViewById(R.id.current_page)).setText(PAGE_NAMES[pageIndex(url)]);
+            }
+        }
+
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             if (!request.isForMainFrame()) return false;
             Uri uri = request.getUrl();
             if (trusted(uri) && "/".equals(uri.getPath())) {
                 if (managing == dashboard(uri)) return false;
-                view.post(() -> { if (managing) showPreview(); else showAdmin(); });
+                view.post(() -> { if (managing) showPage(pageIndex(uri.toString())); else showAdmin(); });
             } else if (request.hasGesture()) {
                 external(uri);
             }
@@ -220,7 +252,7 @@ public final class MainActivity extends Activity {
                 @Override public boolean shouldOverrideUrlLoading(WebView child, WebResourceRequest req) {
                     Uri uri = req.getUrl();
                     if (trusted(uri) && "/".equals(uri.getPath())) {
-                        if (dashboard(uri)) showAdmin(); else showPreview();
+                        if (dashboard(uri)) showAdmin(); else showPage(pageIndex(uri.toString()));
                     } else external(uri);
                     root.post(child::destroy);
                     return true;

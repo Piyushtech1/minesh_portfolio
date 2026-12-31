@@ -4,6 +4,13 @@
     <string name="manage">Manage</string>
     <string name="navigation_menu">Open navigation menu</string>
     <string name="preview">Preview</string>
+    <string name="home">Home</string>
+    <string name="about">About</string>
+    <string name="projects">Projects</string>
+    <string name="images">Images</string>
+    <string name="videos">Videos</string>
+    <string name="services">Services</string>
+    <string name="contact">Contact</string>
     <string name="retry">Try again</string>
     <string name="offline_title">Couldn’t load the portfolio</string>
     <string name="offline_body">Check your connection and try again.</string>
