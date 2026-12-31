@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root, pages;
     private ProgressBar loading;
     private Page admin, preview;
+    private View webFailure;
     private View fullscreen;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private ValueCallback<Uri[]> fileCallback;
@@ -102,24 +103,23 @@ public final class MainActivity extends Activity {
             menu.getMenu().add(0, 100, 100, R.string.inbox_notifications);
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() >= 200 && item.getItemId() < 200 + ADMIN_TABS.length) {
-                    showAdmin();
-                    admin.navigate(HOME + "admin?tab=" + ADMIN_TABS[item.getItemId() - 200]);
+                    if (showAdmin()) admin.navigate(HOME + "admin?tab=" + ADMIN_TABS[item.getItemId() - 200]);
                 } else if (item.getItemId() == 100) notificationSettings();
                 else if (item.getItemId() >= 2) showPage(item.getItemId() - 2);
                 return true;
             });
             menu.show();
         });
-        admin = new Page(true);
-        if (getIntent().getBooleanExtra("open_inbox", false)) admin.navigate(HOME + "admin?tab=messages");
+        if (getIntent().getBooleanExtra("open_inbox", false)) {
+            if (showAdmin()) admin.navigate(HOME + "admin?tab=messages");
+        }
         else showPage(0);
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent.getBooleanExtra("open_inbox", false)) {
-            showAdmin();
-            admin.navigate(HOME + "admin?tab=messages");
+            if (showAdmin()) admin.navigate(HOME + "admin?tab=messages");
         }
     }
 
@@ -192,8 +192,12 @@ public final class MainActivity extends Activity {
     }
 
     private void openNotificationSettings() {
-        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (ActivityNotFoundException | SecurityException failure) {
+            Toast.makeText(this, "Open this app's notification settings in Android Settings.", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
@@ -216,22 +220,34 @@ public final class MainActivity extends Activity {
 
     private void showPage(int index) {
         if (index < 0 || index >= ROUTES.length) return;
-        showPreview();
+        showPreview(index);
+        if (preview == null) return;
         preview.navigate(HOME + ROUTES[index]);
         ((TextView) findViewById(R.id.current_page)).setText(PAGE_NAMES[index]);
     }
 
-    private void showPreview() {
+    private void showPreview(int index) {
         if (preview != null) return;
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
+        Page next = createPage(false, () -> showPage(index), HOME + ROUTES[index]);
+        if (next == null) return;
+        if (root.getWindowToken() != null) {
+            try { getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0); }
+            catch (RuntimeException ignored) { }
+        }
         // Keep the form and its in-memory session intact while previewing the published site.
-        admin.web.onPause();
-        admin.container.setVisibility(View.GONE);
-        preview = new Page(false);
+        if (admin != null) {
+            admin.web.onPause();
+            admin.container.setVisibility(View.GONE);
+        }
+        preview = next;
         ((TextView) findViewById(R.id.current_page)).setText(R.string.home);
     }
 
-    private void showAdmin() {
+    private boolean showAdmin() {
+        if (admin == null) {
+            admin = createPage(true, this::showAdmin, HOME + "admin");
+            if (admin == null) return false;
+        }
         if (preview != null) {
             preview.dispose();
             preview = null;
@@ -243,6 +259,44 @@ public final class MainActivity extends Activity {
         // Same-document hash links can bypass shouldOverrideUrlLoading.
         String url = admin.web.getUrl();
         if (url == null || !dashboard(Uri.parse(url))) admin.load();
+        return true;
+    }
+
+    private Page createPage(boolean managing, Runnable retry, String browserUrl) {
+        if (webFailure != null) {
+            pages.removeView(webFailure);
+            webFailure = null;
+        }
+        int children = pages.getChildCount();
+        try {
+            return new Page(managing);
+        } catch (RuntimeException | LinkageError failure) {
+            // Some devices disable or lack a working system WebView.
+            while (pages.getChildCount() > children) pages.removeViewAt(pages.getChildCount() - 1);
+            android.util.Log.w("MineshPortfolio", "WebView initialization failed: " + failure.getClass().getSimpleName());
+            android.widget.LinearLayout notice = new android.widget.LinearLayout(this);
+            notice.setOrientation(android.widget.LinearLayout.VERTICAL);
+            notice.setGravity(android.view.Gravity.CENTER);
+            notice.setBackgroundColor(0xfff3ecff);
+            int padding = (int) (24 * getResources().getDisplayMetrics().density);
+            notice.setPadding(padding, padding, padding, padding);
+            TextView explanation = new TextView(this);
+            explanation.setText("The system WebView could not start. Update or enable Android System WebView, then try again.");
+            explanation.setGravity(android.view.Gravity.CENTER);
+            explanation.setTextSize(17);
+            notice.addView(explanation);
+            android.widget.Button again = new android.widget.Button(this);
+            again.setText("Try again");
+            again.setOnClickListener(v -> retry.run());
+            notice.addView(again);
+            android.widget.Button browser = new android.widget.Button(this);
+            browser.setText("Open in browser");
+            browser.setOnClickListener(v -> external(Uri.parse(browserUrl)));
+            notice.addView(browser);
+            webFailure = notice;
+            pages.addView(notice);
+            return null;
+        }
     }
 
     private static boolean trusted(Uri uri) {
@@ -308,7 +362,8 @@ public final class MainActivity extends Activity {
             destination = url;
             error.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
-            web.loadUrl(url);
+            try { web.loadUrl(url); }
+            catch (RuntimeException failure) { failed(); }
         }
 
         void failed() {
@@ -362,7 +417,9 @@ public final class MainActivity extends Activity {
         @Override public boolean onCreateWindow(WebView view, boolean dialog, boolean gesture, android.os.Message result) {
             if (!gesture) return false;
             // Route target="_blank" previews without replacing the editor or exposing a JS bridge.
-            WebView popup = new WebView(MainActivity.this);
+            WebView popup;
+            try { popup = new WebView(MainActivity.this); }
+            catch (RuntimeException | LinkageError failure) { return false; }
             popup.getSettings().setAllowFileAccess(false);
             popup.getSettings().setAllowContentAccess(false);
             popup.setWebViewClient(new WebViewClient() {
@@ -383,7 +440,7 @@ public final class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                                    FileChooserParams params) {
             String url = view.getUrl();
-            if (view != admin.web || current() != admin || url == null || !dashboard(Uri.parse(url))
+            if (admin == null || view != admin.web || current() != admin || url == null || !dashboard(Uri.parse(url))
                     || params.getMode() != FileChooserParams.MODE_OPEN) return false;
             finishPicker(null);
             for (String entry : params.getAcceptTypes()) {
@@ -456,6 +513,11 @@ public final class MainActivity extends Activity {
 
     private void handleBack() {
         if (fullscreen != null) exitFullscreen();
+        else if (webFailure != null) {
+            pages.removeView(webFailure);
+            webFailure = null;
+            if (current() == null) finish();
+        }
         else if (preview != null && preview.web.canGoBack()) preview.web.goBack();
         else if (preview != null) showAdmin();
         else new AlertDialog.Builder(this).setTitle(R.string.exit_title).setMessage(R.string.exit_body)
@@ -464,7 +526,10 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() { handleBack(); }
-    @Override protected void onPause() { current().web.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        if (current() != null) current().web.onPause();
+        super.onPause();
+    }
     @Override protected void onResume() {
         super.onResume();
         if (current() != null) current().web.onResume();
@@ -483,7 +548,7 @@ public final class MainActivity extends Activity {
         finishPicker(null);
         exitFullscreen();
         if (preview != null) preview.dispose();
-        admin.dispose();
+        if (admin != null) admin.dispose();
         super.onDestroy();
     }
 }

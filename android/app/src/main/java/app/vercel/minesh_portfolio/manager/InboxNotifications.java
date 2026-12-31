@@ -135,6 +135,7 @@ final class InboxNotifications {
 
     static void resume(Context c) {
         if (!enabled(c)) return;
+        try {
         ComponentName service = new ComponentName(c, InboxJobService.class);
         JobScheduler jobs = scheduler(c);
         if (jobs.getPendingJob(PERIODIC) == null) {
@@ -143,6 +144,9 @@ final class InboxNotifications {
         }
         jobs.schedule(new JobInfo.Builder(IMMEDIATE, service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setMinimumLatency(0).build());
+        } catch (RuntimeException failure) {
+            prefs(c).edit().putString("status", "Android could not schedule background checks.").apply();
+        }
     }
 
     static void disable(Context c) {
@@ -184,8 +188,9 @@ final class InboxNotifications {
     static boolean test(Context c) { return notifyAdmin(c, true); }
 
     private static boolean notifyAdmin(Context c, boolean test) {
+        try {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
-        if (!manager.areNotificationsEnabled()) return false;
+        if (manager == null || !manager.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Portfolio inbox", NotificationManager.IMPORTANCE_DEFAULT));
             if (manager.getNotificationChannel(CHANNEL).getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
@@ -197,7 +202,8 @@ final class InboxNotifications {
                 .setSmallIcon(R.drawable.inbox_notification).setContentTitle(test ? "Portfolio notification test" : "New portfolio enquiry")
                 .setContentText(test ? "Android inbox alerts are working." : "Someone sent a message through your contact form.")
                 .setContentIntent(open).setAutoCancel(true).build();
-        try { manager.notify(test ? NOTICE + 1 : NOTICE, notification); return true; }
-        catch (SecurityException e) { return false; }
+        manager.notify(test ? NOTICE + 1 : NOTICE, notification);
+        return true;
+        } catch (RuntimeException failure) { return false; }
     }
 }

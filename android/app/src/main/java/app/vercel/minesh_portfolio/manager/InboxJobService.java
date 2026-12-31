@@ -10,10 +10,13 @@ public final class InboxJobService extends JobService {
 
     @Override public boolean onStartJob(JobParameters params) {
         tasks.put(params.getJobId(), InboxNotifications.WORK.submit(() -> {
-            InboxNotifications.check(getApplicationContext());
-            runOnMain(() -> {
-                if (tasks.remove(params.getJobId()) != null) jobFinished(params, false);
-            });
+            try { InboxNotifications.check(getApplicationContext()); }
+            catch (RuntimeException ignored) { }
+            finally {
+                runOnMain(() -> {
+                    if (tasks.remove(params.getJobId()) != null) jobFinished(params, false);
+                });
+            }
         }));
         return true;
     }
