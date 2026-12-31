@@ -133,7 +133,7 @@ function ProjectGalleryEditor({ images, onChange, run, request }) {
   </section>
 }
 
-function ProjectVideoEditor({ videos, onChange, run, request }) {
+function ProjectVideoEditor({ videos, details, onChange, onDetailChange, run, request }) {
   function move(index, direction) {
     const next = [...videos]
     const [video] = next.splice(index, 1)
@@ -142,11 +142,24 @@ function ProjectVideoEditor({ videos, onChange, run, request }) {
   }
   return <section className="adm-wide adm-project-gallery">
     <h2>Project videos</h2>
-    <p>Videos appear after the project gallery. Each MP4 or WebM can be up to 500 MB.</p>
-    <div className="adm-gallery-list">
-      {videos.map((video, index) => <div className="adm-gallery-item" key={video}>
+    <p>Choose portrait or landscape for each video and optionally upload a thumbnail. Videos can be up to 500 MB.</p>
+    <div className="adm-project-video-editor-list">
+      {videos.map((video, index) => {
+        const detail = details.find(item => item.video === video) || { orientation: 'auto', thumbnail: '' }
+        return <div className="adm-gallery-item" key={video}>
         <video className="adm-video" src={mediaUrl(video)} controls playsInline preload="none"
           aria-label={'Project video ' + (index + 1)} />
+        <label className="adm-field">Video {index + 1} orientation
+          <select value={detail.orientation} onChange={event => onDetailChange(video, { orientation: event.target.value })}>
+            <option value="auto">Auto detect</option>
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+        </label>
+        <UploadField label={'Video ' + (index + 1) + ' thumbnail'} value={detail.thumbnail} run={run} request={request}
+          onChange={thumbnail => onDetailChange(video, { thumbnail })} />
+        {detail.thumbnail && <button type="button" className="adm-link adm-danger"
+          onClick={() => onDetailChange(video, { thumbnail: '' })}>Remove thumbnail</button>}
         <div className="adm-actions">
           <button type="button" className="adm-icon" aria-label="Move video up" disabled={!index}
             onClick={() => move(index, -1)}><ArrowUp /></button>
@@ -155,7 +168,7 @@ function ProjectVideoEditor({ videos, onChange, run, request }) {
           <button type="button" className="adm-icon adm-danger" aria-label="Remove project video"
             onClick={() => onChange(videos.filter((_, i) => i !== index))}><Trash2 /></button>
         </div>
-      </div>)}
+      </div>})}
     </div>
     {videos.length < 20 && <UploadField label="Add project video" kind="video" value="" run={run} request={request}
       onChange={url => { if (!videos.includes(url)) onChange([...videos, url]) }} />}
@@ -472,13 +485,33 @@ export function PagesEditor({ pages, onSave, onProfile, onDirty, busy, run, requ
 export function Editor({ content, item, index, categories = [], onSave, onCancel, onDirty, busy, run, request }) {
   const [draft, setDraft] = useState(() => {
     const value = item ? (content[index] || blank[item]) : content
-    if (item === 'project') return { ...value, videos: value.videos ?? (value.video ? [value.video] : []) }
+    if (item === 'project') return { ...value, videos: value.videos ?? (value.video ? [value.video] : []),
+      videoDetails: value.videoDetails || [] }
     if (item) return value
     return { ...value, skills: value.skills.join(', ') }
   })
 
   function change(key, value) {
     setDraft(previous => ({ ...previous, [key]: value }))
+    onDirty()
+  }
+
+  function changeVideos(videos) {
+    setDraft(previous => ({
+      ...previous, videos, videoDetails: videos.map(video => previous.videoDetails.find(detail => detail.video === video)
+        || { video, orientation: 'auto', thumbnail: '' }),
+    }))
+    onDirty()
+  }
+
+  function changeVideoDetail(video, patch) {
+    setDraft(previous => ({
+      ...previous,
+      videoDetails: previous.videos.map(url => ({
+        video: url, orientation: 'auto', thumbnail: '',
+        ...previous.videoDetails.find(detail => detail.video === url), ...(url === video ? patch : {}),
+      })),
+    }))
     onDirty()
   }
 
@@ -552,7 +585,8 @@ export function Editor({ content, item, index, categories = [], onSave, onCancel
               <CategorySelect selected={draft.categories} categories={categories} onChange={value => change('categories', value)} />
               <ProjectGalleryEditor images={draft.gallery || []} onChange={value => change('gallery', value)}
                 run={run} request={request} />
-              <ProjectVideoEditor videos={draft.videos} onChange={value => change('videos', value)}
+              <ProjectVideoEditor videos={draft.videos} details={draft.videoDetails} onChange={changeVideos}
+                onDetailChange={changeVideoDetail}
                 run={run} request={request} />
               {field('brief', 'Project brief', 5000, { rows: 4 })}
               {field('deliverables', 'Deliverables', 5000, { rows: 3 })}

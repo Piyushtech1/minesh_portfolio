@@ -102,9 +102,19 @@ export function parsePortfolio(body) {
         if (!path) throw httpError(400, 'Choose a video file.')
         return path
       }))]
+      const details = list(project.videoDetails ?? [], 'Video details', 0, 20, detail => {
+        if (!videos.includes(detail?.video)) throw httpError(400, 'Video details must match a project video.')
+        if (!['auto', 'portrait', 'landscape'].includes(detail.orientation)) {
+          throw httpError(400, 'Choose a video orientation.')
+        }
+        return { video: detail.video, orientation: detail.orientation,
+          thumbnail: detail.thumbnail ? media(detail.thumbnail) : '' }
+      })
       return {
         video: videos[0] || '',
         videos,
+        videoDetails: videos.map(video => details.find(detail => detail.video === video)
+          || { video, orientation: 'auto', thumbnail: '' }),
         gallery: [...new Set(list(project.gallery ?? [], 'Project gallery', 0, 30, value => media(value)))],
         categories: list(project.categories, 'Categories', 0, 20, value => field(value, 'Category', 80)),
         brief: field(project.brief, 'Brief', 5000),

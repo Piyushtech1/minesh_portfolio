@@ -47,6 +47,37 @@ export function Projects({ projects, filter, content }) {
   )
 }
 
+function ProjectVideos({ videos, details = [], title }) {
+  const [detected, setDetected] = useState({})
+  const groups = { portrait: [], landscape: [], auto: [] }
+  videos.forEach(video => {
+    const detail = details.find(item => item.video === video)
+    const orientation = detail?.orientation || 'auto'
+    groups[orientation === 'auto' ? detected[video] || 'auto' : orientation].push({ video, thumbnail: detail?.thumbnail })
+  })
+  function detect(video, element) {
+    if (!element.videoWidth || !element.videoHeight) return
+    const orientation = element.videoHeight > element.videoWidth ? 'portrait' : 'landscape'
+    setDetected(previous => previous[video] === orientation ? previous : { ...previous, [video]: orientation })
+  }
+  return <section className="project-video-section" aria-label="Project videos">
+    <h2>Project videos</h2>
+    {[['portrait', 'Portrait'], ['landscape', 'Landscape'], ['auto', 'Other videos']].map(([orientation, label]) =>
+      groups[orientation].length > 0 && <section className="project-video-group" key={orientation}>
+        <h3>{label}</h3>
+        <div className={'project-video-list ' + orientation}>
+          {groups[orientation].map(({ video, thumbnail }) => <div className="project-video-item" key={video}>
+            <video className="project-video" aria-label={title + ' video'} controls controlsList="nodownload" playsInline
+              preload="metadata" poster={thumbnail ? mediaUrl(thumbnail) : undefined} src={mediaUrl(video)}
+              onLoadedMetadata={event => detect(video, event.currentTarget)}>
+              <a href={mediaUrl(video)}>Watch the project video</a>
+            </video>
+          </div>)}
+        </div>
+      </section>)}
+  </section>
+}
+
 export function ProjectDetail({ project }) {
   const { title, categories, image, brief, deliverables, colors } = project
   const preview = useRef(null)
@@ -109,17 +140,7 @@ export function ProjectDetail({ project }) {
         </div>
       </section>}
       {videos.length > 0 && (
-        <section className="project-video-section" aria-label="Project videos">
-          <h2>Project videos</h2>
-          <div className="project-video-list">
-            {videos.map((video, index) => <div className="project-video-item" key={video}>
-              <video className="project-video" aria-label={title + ' video ' + (index + 1)} controls controlsList="nodownload" playsInline
-                preload="metadata" src={mediaUrl(video)}>
-                <a href={mediaUrl(video)}>Watch the project video</a>
-              </video>
-            </div>)}
-          </div>
-        </section>
+        <ProjectVideos videos={videos} details={project.videoDetails} title={title} />
       )}
     </section>
   )

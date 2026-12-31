@@ -16,9 +16,26 @@ test('legacy project videos migrate and multiple videos retain their order', () 
   assert.deepEqual(updated.projects[0].videos, [second, first])
   assert.equal(updated.projects[0].video, second)
   updated.projects[0].videos = []
+  updated.projects[0].videoDetails = []
   const removed = parsePortfolio(updated)
   assert.deepEqual(removed.projects[0].videos, [])
   assert.equal(removed.projects[0].video, '')
+})
+
+test('project video orientation and thumbnails are saved and validated', () => {
+  const input = structuredClone(seed)
+  input.projects[0].videos = [first, second]
+  input.projects[0].videoDetails = [
+    { video: first, orientation: 'portrait', thumbnail: '/images/hero.webp' },
+    { video: second, orientation: 'landscape', thumbnail: '' },
+  ]
+  const saved = parsePortfolio(input)
+  assert.deepEqual(saved.projects[0].videoDetails, input.projects[0].videoDetails)
+  input.projects[0].videoDetails[0].thumbnail = second
+  assert.throws(() => parsePortfolio(input))
+  input.projects[0].videoDetails[0].thumbnail = ''
+  input.projects[0].videoDetails[0].orientation = 'invalid'
+  assert.throws(() => parsePortfolio(input))
 })
 
 test('project video lists reject invalid media and excessive entries', () => {

@@ -433,6 +433,9 @@ body {
   gap: 16px;
   align-items: start;
 }
+.project-video-group + .project-video-group { margin-top: 24px; }
+.project-video-group > h3 { margin: 0 0 12px; font-size: clamp(17px, 1.8cqw, 24px); }
+.project-video-list.portrait { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
 .project-video-item {
   min-width: 0;
   padding: 12px;
