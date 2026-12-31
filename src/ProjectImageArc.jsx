@@ -62,7 +62,7 @@ export function ProjectImageArc({ images, title, onOpen }) {
           const index = indexAt(slot)
           const angle = offset * 27 * Math.PI / 180
           return <button key={slot} className={'image-arc-card' + (offset === 0 ? ' is-active' : '')}
-            style={{ '--arc-x': 50 + Math.sin(angle) * 49 + '%', '--arc-y': 39 + (1 - Math.cos(angle)) * 90 + '%',
+            style={{ '--arc-x': 50 + Math.sin(angle) * 49 + '%', '--arc-y': 48 + (1 - Math.cos(angle)) * 65 + '%',
               '--arc-rotation': offset * 17.5 + 'deg', '--arc-scale': 1 - Math.abs(offset) * .09,
               '--arc-layer': 5 - Math.abs(offset) }}
             aria-label={offset === 0 ? 'Open image ' + (index + 1) + ' full-screen' : 'Center image ' + (index + 1)}
