@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Minesh Portfolio</string>
+    <string name="manage">Manage</string>
+    <string name="preview">Preview</string>
+    <string name="retry">Try again</string>
+    <string name="offline_title">Couldn’t load the portfolio</string>
+    <string name="offline_body">Check your connection and try again.</string>
+    <string name="missing_app">No app is available to open this link.</string>
+    <string name="picker_error">Choose a supported file using Android’s file picker.</string>
+    <string name="exit_title">Close Minesh Portfolio?</string>
+    <string name="exit_body">You’ll need to sign in again. Save any edits before closing.</string>
+    <string name="close">Close</string>
+    <style name="MineshTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F3ECFF</item>
+        <item name="android:colorAccent">#5E21E9</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F3ECFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">#FBF9FF</item>
+    </style>
+    <style name="Tab">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginHorizontal">4dp</item>
+        <item name="android:background">@drawable/tab</item>
+        <item name="android:textColor">@color/tab_label</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center</item>
+    </style>
+</resources>

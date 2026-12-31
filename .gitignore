@@ -10,3 +10,11 @@ Minesh-Portfolio.zip
 *.local
 .DS_Store
 Thumbs.db
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p12
+android/local.properties
+android/.gradle/
+android/**/build/

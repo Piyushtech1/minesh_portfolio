@@ -9,3 +9,8 @@ node_modules/
 dist/
 *.zip
 *.log
+android/
+*.apk
+*.jks
+*.keystore
+*.p12

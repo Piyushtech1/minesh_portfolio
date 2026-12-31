@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="24dp" android:orientation="vertical" android:gravity="center"
+    android:background="#F3ECFF">
+    <ImageView android:layout_width="76dp" android:layout_height="76dp"
+        android:src="@mipmap/ic_launcher" android:importantForAccessibility="no" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="20dp" android:gravity="center" android:textSize="22sp"
+        android:textColor="#170C2D" android:textStyle="bold" android:text="@string/offline_title" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:gravity="center" android:textSize="16sp"
+        android:textColor="#43395B" android:text="@string/offline_body" />
+    <Button android:id="@+id/retry" style="@style/Tab"
+        android:layout_width="170dp" android:layout_weight="0"
+        android:layout_marginTop="24dp" android:text="@string/retry" />
+</LinearLayout>

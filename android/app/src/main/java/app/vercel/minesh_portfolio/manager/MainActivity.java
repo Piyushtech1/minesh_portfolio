@@ -1,0 +1,319 @@
+package app.vercel.minesh_portfolio.manager;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.widget.Toast;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+public final class MainActivity extends Activity {
+    private static final String HOST = "minesh-portfolio.vercel.app";
+    private static final String HOME = "https://" + HOST + "/#/";
+    private static final int PICK_UPLOAD = 100;
+    private static final String[] UPLOAD_TYPES = {
+            "image/png", "image/jpeg", "image/gif", "image/webp",
+            "video/mp4", "video/webm", "application/pdf"
+    };
+    private FrameLayout root, pages;
+    private ProgressBar loading;
+    private Page admin, preview;
+    private View fullscreen;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private ValueCallback<Uri[]> fileCallback;
+    private final Set<String> accepted = new LinkedHashSet<>();
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.main);
+        root = findViewById(R.id.root);
+        pages = findViewById(R.id.pages);
+        loading = findViewById(R.id.loading);
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+                Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                findViewById(R.id.tabs).setVisibility(windowInsets.isVisible(WindowInsets.Type.ime())
+                        ? View.GONE : View.VISIBLE);
+                return WindowInsets.CONSUMED;
+            });
+            root.requestApplyInsets();
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+        }
+        findViewById(R.id.manage).setOnClickListener(v -> showAdmin());
+        findViewById(R.id.preview).setOnClickListener(v -> showPreview());
+        admin = new Page(true);
+        findViewById(R.id.manage).setSelected(true);
+        admin.load();
+    }
+
+    private Page current() { return preview == null ? admin : preview; }
+
+    private void showPreview() {
+        if (preview != null) return;
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
+        // Keep the form and its in-memory session intact while previewing the published site.
+        admin.web.onPause();
+        admin.container.setVisibility(View.GONE);
+        preview = new Page(false);
+        findViewById(R.id.manage).setSelected(false);
+        findViewById(R.id.preview).setSelected(true);
+        preview.load();
+    }
+
+    private void showAdmin() {
+        if (preview != null) {
+            preview.dispose();
+            preview = null;
+            findViewById(R.id.manage).setSelected(true);
+            findViewById(R.id.preview).setSelected(false);
+            loading.setVisibility(View.GONE);
+            admin.container.setVisibility(View.VISIBLE);
+            admin.web.onResume();
+        }
+        // Same-document hash links can bypass shouldOverrideUrlLoading.
+        String url = admin.web.getUrl();
+        if (url != null && !dashboard(Uri.parse(url))) admin.load();
+    }
+
+    private static boolean trusted(Uri uri) {
+        return uri != null && "https".equals(uri.getScheme()) && HOST.equals(uri.getEncodedAuthority());
+    }
+
+    private static boolean dashboard(Uri uri) {
+        return trusted(uri) && "/".equals(uri.getPath()) && "/admin".equals(uri.getFragment());
+    }
+
+    private void external(Uri uri) {
+        String scheme = uri.getScheme();
+        if (!"https".equals(scheme) && !"mailto".equals(scheme)) return;
+        try {
+            startActivity(new Intent("mailto".equals(scheme) ? Intent.ACTION_SENDTO : Intent.ACTION_VIEW, uri)
+                    .addCategory(Intent.CATEGORY_BROWSABLE));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, R.string.missing_app, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private final class Page extends WebViewClient {
+        final FrameLayout container = new FrameLayout(MainActivity.this);
+        final WebView web = new WebView(MainActivity.this);
+        final View error = getLayoutInflater().inflate(R.layout.offline, container, false);
+        final boolean managing;
+
+        @SuppressLint("SetJavaScriptEnabled")
+        Page(boolean managing) {
+            this.managing = managing;
+            pages.addView(container);
+            container.addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            container.addView(error);
+            View retry = error.findViewById(R.id.retry);
+            retry.setSelected(true);
+            retry.setOnClickListener(v -> load());
+            web.setSaveEnabled(false);
+            web.setBackgroundColor(0xfff3ecff);
+            web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            WebSettings settings = web.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setAllowFileAccess(false);
+            settings.setAllowContentAccess(false);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            settings.setSupportMultipleWindows(true);
+            settings.setJavaScriptCanOpenWindowsAutomatically(false);
+            CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+            web.setWebViewClient(this);
+            web.setWebChromeClient(new Chrome());
+            web.setDownloadListener((url, agent, disposition, type, length) -> external(Uri.parse(url)));
+        }
+
+        void load() {
+            error.setVisibility(View.GONE);
+            web.setVisibility(View.VISIBLE);
+            web.loadUrl(managing ? HOME + "admin" : HOME);
+        }
+
+        void failed() {
+            if (current() == this) loading.setVisibility(View.GONE);
+            web.setVisibility(View.GONE);
+            error.setVisibility(View.VISIBLE);
+        }
+
+        @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError failure) {
+            if (request.isForMainFrame()) failed();
+        }
+
+        @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (request.isForMainFrame()) failed();
+        }
+
+        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            if (!request.isForMainFrame()) return false;
+            Uri uri = request.getUrl();
+            if (trusted(uri) && "/".equals(uri.getPath())) {
+                if (managing == dashboard(uri)) return false;
+                view.post(() -> { if (managing) showPreview(); else showAdmin(); });
+            } else if (request.hasGesture()) {
+                external(uri);
+            }
+            return true;
+        }
+
+        void dispose() {
+            pages.removeView(container);
+            container.removeView(web);
+            web.stopLoading();
+            web.setWebChromeClient(null);
+            web.destroy();
+        }
+    }
+
+    private final class Chrome extends WebChromeClient {
+        @Override public void onProgressChanged(WebView view, int percent) {
+            if (current() == null || view != current().web) return;
+            loading.setProgress(percent);
+            loading.setVisibility(percent == 100 ? View.GONE : View.VISIBLE);
+        }
+
+        @Override public boolean onCreateWindow(WebView view, boolean dialog, boolean gesture, android.os.Message result) {
+            if (!gesture) return false;
+            // Route target="_blank" previews without replacing the editor or exposing a JS bridge.
+            WebView popup = new WebView(MainActivity.this);
+            popup.getSettings().setAllowFileAccess(false);
+            popup.getSettings().setAllowContentAccess(false);
+            popup.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView child, WebResourceRequest req) {
+                    Uri uri = req.getUrl();
+                    if (trusted(uri) && "/".equals(uri.getPath())) {
+                        if (dashboard(uri)) showAdmin(); else showPreview();
+                    } else external(uri);
+                    root.post(child::destroy);
+                    return true;
+                }
+            });
+            ((WebView.WebViewTransport) result.obj).setWebView(popup);
+            result.sendToTarget();
+            return true;
+        }
+
+        @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                   FileChooserParams params) {
+            String url = view.getUrl();
+            if (view != admin.web || current() != admin || url == null || !dashboard(Uri.parse(url))
+                    || params.getMode() != FileChooserParams.MODE_OPEN) return false;
+            finishPicker(null);
+            for (String entry : params.getAcceptTypes()) {
+                for (String type : entry.split(",")) {
+                    String mime = type.trim();
+                    for (String candidate : UPLOAD_TYPES) {
+                        if (mime.equals(candidate) || mime.equals("*/*")
+                                || mime.equals(candidate.substring(0, candidate.indexOf('/')) + "/*")) {
+                            accepted.add(candidate);
+                        }
+                    }
+                }
+            }
+            if (accepted.isEmpty()) return false;
+            fileCallback = callback;
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, accepted.toArray(new String[0]));
+            try {
+                startActivityForResult(picker, PICK_UPLOAD);
+            } catch (ActivityNotFoundException | SecurityException e) {
+                finishPicker(null);
+                Toast.makeText(MainActivity.this, R.string.picker_error, Toast.LENGTH_LONG).show();
+            }
+            return true;
+        }
+
+        @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (fullscreen != null) { callback.onCustomViewHidden(); return; }
+            fullscreen = view;
+            fullscreenCallback = callback;
+            findViewById(R.id.shell).setVisibility(View.GONE);
+            root.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
+
+        @Override public void onHideCustomView() { exitFullscreen(); }
+    }
+
+    private void finishPicker(Uri selection) {
+        ValueCallback<Uri[]> callback = fileCallback;
+        fileCallback = null;
+        accepted.clear();
+        if (callback != null) callback.onReceiveValue(selection == null ? null : new Uri[]{selection});
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_UPLOAD || fileCallback == null) return;
+        Uri selection = result == RESULT_OK && data != null ? data.getData() : null;
+        if (selection != null) {
+            boolean valid = false;
+            try {
+                valid = "content".equals(selection.getScheme()) && accepted.contains(getContentResolver().getType(selection));
+            } catch (SecurityException ignored) { }
+            if (!valid) {
+                selection = null;
+                Toast.makeText(this, R.string.picker_error, Toast.LENGTH_LONG).show();
+            }
+        }
+        finishPicker(selection);
+    }
+
+    private void exitFullscreen() {
+        if (fullscreen == null) return;
+        root.removeView(fullscreen);
+        fullscreen = null;
+        findViewById(R.id.shell).setVisibility(View.VISIBLE);
+        fullscreenCallback.onCustomViewHidden();
+        fullscreenCallback = null;
+    }
+
+    private void handleBack() {
+        if (fullscreen != null) exitFullscreen();
+        else if (preview != null && preview.web.canGoBack()) preview.web.goBack();
+        else if (preview != null) showAdmin();
+        else new AlertDialog.Builder(this).setTitle(R.string.exit_title).setMessage(R.string.exit_body)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.close, (dialog, which) -> finish()).show();
+    }
+
+    @Override public void onBackPressed() { handleBack(); }
+    @Override protected void onPause() { current().web.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); current().web.onResume(); }
+    @Override protected void onDestroy() {
+        finishPicker(null);
+        exitFullscreen();
+        if (preview != null) preview.dispose();
+        admin.dispose();
+        super.onDestroy();
+    }
+}

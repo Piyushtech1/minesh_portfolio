@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#F3ECFF">
+    <LinearLayout android:id="@+id/shell" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:orientation="vertical">
+        <FrameLayout android:id="@+id/pages" android:layout_width="match_parent"
+            android:layout_height="0dp" android:layout_weight="1" />
+        <LinearLayout android:id="@+id/tabs" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal"
+            android:background="#FBF9FF" android:padding="8dp" android:elevation="6dp">
+            <Button android:id="@+id/manage" style="@style/Tab" android:text="@string/manage" />
+            <Button android:id="@+id/preview" style="@style/Tab" android:text="@string/preview" />
+        </LinearLayout>
+    </LinearLayout>
+    <ProgressBar android:id="@+id/loading" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="4dp" android:max="100" />
+</FrameLayout>
