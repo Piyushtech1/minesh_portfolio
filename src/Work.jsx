@@ -50,14 +50,21 @@ export function Projects({ projects, filter, content }) {
 function PortraitCarousel({ items, title }) {
   const stage = useRef(null)
   const touchStart = useRef(null)
-  const [active, setActive] = useState(0)
+  // Virtual positions let the cards slide continuously through either end.
+  const [active, setActive] = useState(() => Math.floor(items.length / 2))
+  const count = items.length
+  const itemIndex = position => ((position % count) + count) % count
+  const current = itemIndex(active)
   function goTo(index) {
-    setActive(Math.max(0, Math.min(items.length - 1, index)))
+    setActive(index)
+  }
+  function selectVideo(index) {
+    let distance = (index - current + count) % count
+    if (distance > count / 2) distance -= count
+    goTo(active + distance)
   }
   useEffect(() => {
-    stage.current?.querySelectorAll('video').forEach((video, index) => {
-      if (index !== active) video.pause()
-    })
+    stage.current?.querySelectorAll('.portrait-card:not(.is-active) video').forEach(video => video.pause())
   }, [active])
   return <div className="portrait-carousel" role="region" aria-roledescription="carousel"
     aria-label={title + ' portrait videos'} tabIndex={0} onKeyDown={event => {
@@ -75,31 +82,33 @@ function PortraitCarousel({ items, title }) {
         if (Math.abs(distance) > 45) goTo(active + (distance < 0 ? 1 : -1))
         touchStart.current = null
       }}>
-      {items.map(({ video, thumbnail }, index) => {
-        const offset = index - active
-        return <div className={'portrait-card' + (offset === 0 ? ' is-active' : '')} key={video}
+      {(count === 1 ? [0] : [-2, -1, 0, 1, 2]).map(offset => {
+        const position = active + offset
+        const index = itemIndex(position)
+        const { video, thumbnail } = items[index]
+        return <div className={'portrait-card' + (offset === 0 ? ' is-active' : '')} key={position}
           style={{ '--offset': Math.max(-2, Math.min(2, offset)), '--tilt': Math.sign(offset) * 7,
-            '--scale': offset === 0 ? 1 : .82, '--layer': offset === 0 ? 3 : Math.abs(offset) === 1 ? 2 : 0,
+            '--scale': offset === 0 ? 1 : .88, '--layer': offset === 0 ? 3 : Math.abs(offset) === 1 ? 2 : 0,
             '--visible': Math.abs(offset) <= 1 ? 1 : 0 }}
           role="group" aria-roledescription="slide" aria-label={index + 1 + ' of ' + items.length}
           aria-hidden={Math.abs(offset) > 1}>
         <video className="project-video" aria-label={title + ' portrait video ' + (index + 1)}
-          controls={offset === 0} controlsList="nodownload" playsInline tabIndex={offset === 0 ? 0 : -1}
+          controls={offset === 0} controlsList="nodownload" playsInline muted={offset !== 0} tabIndex={offset === 0 ? 0 : -1}
           preload="metadata" poster={thumbnail ? mediaUrl(thumbnail) : undefined} src={mediaUrl(video)}>
           <a href={mediaUrl(video)}>Watch the project video</a>
         </video>
         {offset !== 0 && <button className="portrait-card-select" tabIndex={Math.abs(offset) === 1 ? 0 : -1}
-          aria-label={'Show portrait video ' + (index + 1)} onClick={() => goTo(index)} />}
+          aria-label={'Show portrait video ' + (index + 1)} onClick={() => goTo(position)} />}
       </div>})}
     </div>
     {items.length > 1 && <div className="portrait-navigation">
-      <button className="circle" aria-label="Previous portrait video" disabled={active === 0} onClick={() => goTo(active - 1)}><ArrowLeft /></button>
+      <button className="circle" aria-label="Previous portrait video" onClick={() => goTo(active - 1)}><ArrowLeft /></button>
       <div className="portrait-dots" aria-label="Select portrait video">
         {items.map((item, index) => <button key={item.video} className="portrait-dot" aria-label={'Go to video ' + (index + 1)}
-          aria-current={index === active ? 'true' : undefined} onClick={() => goTo(index)} />)}
+          aria-current={index === current ? 'true' : undefined} onClick={() => selectVideo(index)} />)}
       </div>
-      <span className="portrait-count" aria-live="polite">{active + 1} / {items.length}</span>
-      <button className="circle" aria-label="Next portrait video" disabled={active === items.length - 1} onClick={() => goTo(active + 1)}><ArrowRight /></button>
+      <span className="portrait-count" aria-live="polite">{current + 1} / {items.length}</span>
+      <button className="circle" aria-label="Next portrait video" onClick={() => goTo(active + 1)}><ArrowRight /></button>
     </div>}
   </div>
 }

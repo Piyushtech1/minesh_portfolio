@@ -438,13 +438,38 @@ body {
 .project-video-list.portrait { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
 .portrait-carousel { min-width: 0; border-radius: 18px; }
 .portrait-stage {
-  --card-width: min(260px, 38vw, 32svh);
+  --card-width: min(340px, 43vw, 39svh);
   position: relative;
   isolation: isolate;
   overflow: hidden;
   width: 100%;
-  height: calc(var(--card-width) * 1.78 + 32px);
+  height: calc(var(--card-width) * 1.78 + 48px);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 46%, #fdf4ffed 0%, #c6a5ff9c 38%, transparent 72%),
+    linear-gradient(145deg, #e3d1ff70, #a681ed70 55%, #f3e2ff80);
   touch-action: pan-y;
+}
+.portrait-stage::before {
+  content: '';
+  position: absolute;
+  inset: 7% 14%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #f8e7ff80, transparent 68%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+.portrait-stage::after {
+  content: '';
+  position: absolute;
+  bottom: 3%;
+  left: 20%;
+  width: 60%;
+  height: 7%;
+  border-radius: 50%;
+  background: #7547c652;
+  filter: blur(18px);
+  pointer-events: none;
 }
 .portrait-card {
   position: absolute;
@@ -453,15 +478,19 @@ body {
   width: var(--card-width);
   aspect-ratio: 9 / 16;
   overflow: hidden;
-  border: var(--rim);
+  border: 2px solid #fff9;
   border-radius: clamp(12px, 2cqw, 22px);
   background: #211632;
-  box-shadow: 0 10px 26px #39206538;
+  box-shadow: 0 14px 34px #39206550;
   z-index: var(--layer);
   opacity: var(--visible);
   transform: translate(-50%, -50%) translateX(calc(var(--offset) * var(--card-width) * .66))
     rotate(calc(var(--tilt) * 1deg)) scale(var(--scale));
   transition: transform .45s cubic-bezier(.22, .8, .25, 1), opacity .3s ease;
+}
+.portrait-card.is-active {
+  border-color: #fff;
+  box-shadow: 0 0 0 3px #ffffff70, 0 18px 42px #51229966, 0 0 32px #c78cff85;
 }
 .portrait-card[aria-hidden="true"] { pointer-events: none; }
 .portrait-card .project-video {
@@ -472,6 +501,7 @@ body {
   border-radius: 0;
   background: #211632;
 }
+.portrait-card:not(.is-active) .project-video { filter: brightness(.9) saturate(.9); }
 .portrait-card-select { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; cursor: pointer; }
 .portrait-navigation { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
 .portrait-navigation button:disabled { opacity: .4; cursor: default; }
