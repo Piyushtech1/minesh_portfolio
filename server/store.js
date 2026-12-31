@@ -102,6 +102,16 @@ export function createLocalStore({ dataDir }) {
     async deleteSession(id) {
       sessions.delete(id)
     },
+    async listPushSessions(version) {
+      return [...sessions.values()].filter(s => s.id.startsWith('push:') && s.version === version
+        && s.expiresAt > Date.now()).slice(0, 20).map(s => structuredClone(s))
+    },
+    async updatePushToken(id, pushToken) {
+      const session = sessions.get(id)
+      if (!session || !id.startsWith('push:')) return false
+      session.pushToken = pushToken
+      return true
+    },
     async close() {
       sessions.clear()
     },

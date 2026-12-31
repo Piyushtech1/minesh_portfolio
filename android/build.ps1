@@ -1,4 +1,4 @@
-# PowerShell 7, JDK 17, Android SDK Platform 36 and Build Tools 36.0.0
+# PowerShell 7, JDK 17, Gradle 8.11.1, Android SDK Platform 36 and Build Tools 36.0.0
 param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$Sdk = $env:ANDROID_HOME,
@@ -7,7 +7,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $tools = Join-Path $project '.local/android'
-$source = Join-Path $PSScriptRoot 'app/src/main'
 $signing = Join-Path $project '.local/android-signing'
 $store = Join-Path $signing 'minesh.p12'
 $password = Join-Path $signing 'password.txt'
@@ -15,6 +14,13 @@ $output = Join-Path $project 'Minesh-Portfolio.apk'
 
 if (!$JavaHome) {
     $JavaHome = (Get-ChildItem -LiteralPath $tools -Filter 'jdk-17*' -Directory | Select-Object -First 1).FullName
+}
+if (!$Sdk -and (Test-Path (Join-Path $tools 'sdk/platforms/android-36/android.jar'))) {
+    $Sdk = Join-Path $tools 'sdk'
+}
+$gradle = Join-Path $tools 'gradle-8.11.1/bin/gradle.bat'
+if (!(Test-Path -LiteralPath $gradle)) {
+    $gradle = (Get-Command gradle -ErrorAction Stop).Source
 }
 if ($Sdk) {
     $buildTools = Join-Path $Sdk 'build-tools/36.0.0'
@@ -30,7 +36,7 @@ $aapt = Join-Path $buildTools 'aapt2.exe'
 $zipalign = Join-Path $buildTools 'zipalign.exe'
 $signer = Join-Path $buildTools 'lib/apksigner.jar'
 $d8 = Join-Path $buildTools 'lib/d8.jar'
-foreach ($path in @($java, $javac, $keytool, $aapt, $zipalign, $signer, $platform, $d8)) {
+foreach ($path in @($java, $javac, $keytool, $aapt, $zipalign, $signer, $platform, $d8, $gradle)) {
     if (!(Test-Path -LiteralPath $path)) { throw "Missing build dependency $path" }
 }
 
@@ -43,20 +49,15 @@ function Invoke-AndroidTool {
 # Use a fresh directory so an old class or resource can never enter a new package.
 $build = Join-Path $tools ('build-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $build
+$oldJava = $env:JAVA_HOME
+$oldSdk = $env:ANDROID_HOME
 Push-Location -LiteralPath $build
 try {
-    $null = New-Item -ItemType Directory -Path 'generated', 'classes'
-    Invoke-AndroidTool $aapt compile --dir "$source/res" -o resources.zip
-    Invoke-AndroidTool $aapt link -o unsigned.apk -I $platform --manifest "$source/AndroidManifest.xml" --java generated resources.zip
-    $sources = (Get-ChildItem -Path "$source/java", 'generated' -Recurse -Filter '*.java').FullName
-    $boot = "$buildTools/core-lambda-stubs.jar;$platform"
-    Invoke-AndroidTool $javac -encoding UTF-8 -source 8 -target 8 -bootclasspath $boot -d classes @sources
-    $classes = (Get-ChildItem -LiteralPath classes -Recurse -Filter '*.class').FullName
-    Invoke-AndroidTool $java -cp $d8 com.android.tools.r8.D8 --release --min-api 26 --lib $platform --output . @classes
-    $apk = [IO.Compression.ZipFile]::Open((Join-Path $build 'unsigned.apk'), 'Update')
-    try {
-        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($apk, (Join-Path $build 'classes.dex'), 'classes.dex', 'NoCompression')
-    } finally { $apk.Dispose() }
+    $env:JAVA_HOME = $JavaHome
+    if ($Sdk) { $env:ANDROID_HOME = $Sdk }
+    & $gradle --project-dir "$PSScriptRoot" :app:assembleRelease --no-daemon
+    if ($LASTEXITCODE -ne 0) { throw "Gradle failed ($LASTEXITCODE)" }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'app/build/outputs/apk/release/app-release-unsigned.apk') -Destination 'unsigned.apk'
     Invoke-AndroidTool $zipalign -f 4 unsigned.apk aligned.apk
 
     if ($InitializeSigningKey) {
@@ -89,5 +90,7 @@ try {
     Get-FileHash -Algorithm SHA256 -LiteralPath $output | Format-List
 } finally {
     $env:MINESH_SIGNING_PASS = $null
+    $env:JAVA_HOME = $oldJava
+    $env:ANDROID_HOME = $oldSdk
     Pop-Location
 }

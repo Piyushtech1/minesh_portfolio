@@ -1,0 +1,43 @@
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+def configFile = file(System.getenv('MINESH_GOOGLE_SERVICES') ?: 'google-services.json')
+def firebase = null
+if (configFile.exists()) {
+    def config = new JsonSlurper().parse(configFile)
+    def client = config.client.find {
+        it.client_info?.android_client_info?.package_name == 'app.vercel.minesh_portfolio.manager'
+    }
+    if (!client) throw new GradleException('Firebase config has no matching Android package.')
+    firebase = [
+        google_app_id: client.client_info.mobilesdk_app_id,
+        gcm_defaultSenderId: config.project_info.project_number,
+        google_api_key: client.api_key[0].current_key,
+        project_id: config.project_info.project_id
+    ]
+    if (firebase.values().any { !it }) throw new GradleException('Incomplete Firebase Android config.')
+}
+
+android {
+    namespace 'app.vercel.minesh_portfolio.manager'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'app.vercel.minesh_portfolio.manager'
+        minSdk 26
+        targetSdk 36
+        versionCode 7
+        versionName '1.6'
+        if (firebase) firebase.each { key, value -> resValue 'string', key, value.toString() }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    buildTypes { release { minifyEnabled false } }
+}
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.2'
+}

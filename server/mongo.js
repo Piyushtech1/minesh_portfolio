@@ -87,6 +87,14 @@ export async function createMongoStore({ uri, dbName }) {
       async deleteSession(id) {
         if (typeof id === 'string') await sessions.deleteOne({ _id: id })
       },
+      async listPushSessions(version) {
+        return sessions.find({ _id: /^push:/, version, expiresAt: { $gt: new Date() } }, excludeId).limit(20).toArray()
+      },
+      async updatePushToken(id, pushToken) {
+        if (typeof id !== 'string' || !id.startsWith('push:')) return false
+        const result = await sessions.updateOne({ _id: id }, { $set: { pushToken } })
+        return result.matchedCount === 1
+      },
       async close() {
         await client.close()
       },

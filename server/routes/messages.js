@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { rateLimit } from '../auth.js'
 import { httpError, parseMessage } from '../validation.js'
+import { sendInboxPush } from '../push.js'
 
 export function mountMessages(api, { store, requireAdmin }) {
   api.post('/messages', rateLimit(10), async (req, res) => {
     await store.addMessage({
       id: randomUUID(), ...parseMessage(req.body), createdAt: new Date().toISOString(), read: false,
     })
+    try {
+      const admin = await store.getAdmin()
+      if (admin) await sendInboxPush(store, admin.version)
+    } catch {
+      console.error('Inbox push delivery unavailable.')
+    }
     res.json({ ok: true })
   })
   api.get('/messages', requireAdmin, async (req, res) => {

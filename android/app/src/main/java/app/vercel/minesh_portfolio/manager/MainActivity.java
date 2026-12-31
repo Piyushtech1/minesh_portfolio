@@ -10,8 +10,6 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
@@ -59,15 +57,6 @@ public final class MainActivity extends Activity {
     private static final int NOTIFICATION_PERMISSION = 101;
     private boolean permissionForTest;
     private final Set<String> accepted = new LinkedHashSet<>();
-    private final Handler inboxHandler = new Handler(Looper.getMainLooper());
-    private final Runnable inboxCheck = new Runnable() {
-        @Override public void run() {
-            if (InboxNotifications.enabled(MainActivity.this)) {
-                InboxNotifications.WORK.execute(() -> InboxNotifications.check(getApplicationContext()));
-                inboxHandler.postDelayed(this, 30000);
-            }
-        }
-    };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -110,7 +99,7 @@ public final class MainActivity extends Activity {
             });
             menu.show();
         });
-        if (getIntent().getBooleanExtra("open_inbox", false)) {
+        if (opensInbox(getIntent())) {
             if (showAdmin()) admin.navigate(HOME + "admin?tab=messages");
         }
         else showPage(0);
@@ -118,9 +107,15 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent.getBooleanExtra("open_inbox", false)) {
+        if (opensInbox(intent)) {
             if (showAdmin()) admin.navigate(HOME + "admin?tab=messages");
         }
+    }
+
+    private boolean opensInbox(Intent intent) {
+        if (intent == null || intent.getExtras() == null) return false;
+        Object value = intent.getExtras().get("open_inbox");
+        return Boolean.TRUE.equals(value) || "true".equals(value);
     }
 
     private void notificationSettings() {
@@ -128,12 +123,15 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(enabled ? "Inbox notifications · On\n" + InboxNotifications.status(this)
                         : "Inbox notifications · Off")
                 .setItems(enabled
-                                ? new String[]{"Send test notification", "Check inbox now", "Android notification settings", "Disable notifications"}
-                                : new String[]{"Enable inbox checks", "Send test notification", "Android notification settings"},
+                                ? new String[]{"Send test notification", "Refresh push registration", "Android notification settings", "Disable notifications"}
+                                : new String[]{"Enable push notifications", "Send test notification", "Android notification settings"},
                         (dialog, which) -> {
                             if (enabled) {
                                 if (which == 0) requestNotificationAction(true);
-                                else if (which == 1) checkInboxNow();
+                                else if (which == 1) {
+                                    InboxNotifications.resume(this);
+                                    Toast.makeText(this, "Push registration refresh requested.", Toast.LENGTH_SHORT).show();
+                                }
                                 else if (which == 2) openNotificationSettings();
                                 else InboxNotifications.disable(this);
                             } else {
@@ -165,23 +163,14 @@ public final class MainActivity extends Activity {
         fields.addView(username);
         fields.addView(password);
         new AlertDialog.Builder(this).setTitle(R.string.inbox_notifications)
-                .setMessage("Sign in to enable background inbox checks on this device.")
+                .setMessage("Sign in to enable Android push notifications on this device.")
                 .setView(fields).setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("Enable", (dialog, which) -> {
                     String user = username.getText().toString();
                     String pass = password.getText().toString();
                     password.setText("");
                     InboxNotifications.enable(this, user, pass);
-                    inboxHandler.postDelayed(inboxCheck, 30000);
                 }).show();
-    }
-
-    private void checkInboxNow() {
-        InboxNotifications.WORK.execute(() -> {
-            InboxNotifications.check(getApplicationContext());
-            String status = InboxNotifications.status(getApplicationContext());
-            runOnUiThread(() -> Toast.makeText(this, status, Toast.LENGTH_LONG).show());
-        });
     }
 
     private void testNotification() {
@@ -534,15 +523,6 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (current() != null) current().web.onResume();
         InboxNotifications.resume(this);
-    }
-    @Override protected void onStart() {
-        super.onStart();
-        inboxHandler.removeCallbacks(inboxCheck);
-        inboxHandler.post(inboxCheck);
-    }
-    @Override protected void onStop() {
-        inboxHandler.removeCallbacks(inboxCheck);
-        super.onStop();
     }
     @Override protected void onDestroy() {
         finishPicker(null);
