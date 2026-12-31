@@ -47,6 +47,51 @@ export function Projects({ projects, filter, content }) {
   )
 }
 
+function PortraitCarousel({ items, title }) {
+  const track = useRef(null)
+  const [active, setActive] = useState(0)
+  function goTo(index) {
+    const element = track.current
+    if (!element) return
+    const next = Math.max(0, Math.min(items.length - 1, index))
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    element.scrollTo({ left: next * element.clientWidth, behavior: reducedMotion ? 'instant' : 'smooth' })
+  }
+  function onScroll() {
+    const element = track.current
+    if (element?.clientWidth) setActive(Math.max(0, Math.min(items.length - 1, Math.round(element.scrollLeft / element.clientWidth))))
+  }
+  useEffect(() => {
+    track.current?.querySelectorAll('video').forEach((video, index) => {
+      if (index !== active) video.pause()
+    })
+  }, [active])
+  return <div className="portrait-carousel" role="region" aria-roledescription="carousel"
+    aria-label={title + ' portrait videos'} tabIndex={0} onKeyDown={event => {
+      if (event.target !== event.currentTarget) return
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault()
+        goTo(active + (event.key === 'ArrowRight' ? 1 : -1))
+      }
+    }}>
+    <div className="portrait-track" ref={track} onScroll={onScroll}>
+      {items.map(({ video, thumbnail }, index) => <div className="portrait-slide" key={video}
+        role="group" aria-roledescription="slide" aria-label={index + 1 + ' of ' + items.length} aria-hidden={index !== active}>
+        <video className="project-video" aria-label={title + ' portrait video ' + (index + 1)}
+          controls controlsList="nodownload" playsInline tabIndex={index === active ? 0 : -1}
+          preload="metadata" poster={thumbnail ? mediaUrl(thumbnail) : undefined} src={mediaUrl(video)}>
+          <a href={mediaUrl(video)}>Watch the project video</a>
+        </video>
+      </div>)}
+    </div>
+    {items.length > 1 && <div className="portrait-navigation">
+      <button className="circle" aria-label="Previous portrait video" disabled={active === 0} onClick={() => goTo(active - 1)}><ArrowLeft /></button>
+      <span aria-live="polite">{active + 1} / {items.length}</span>
+      <button className="circle" aria-label="Next portrait video" disabled={active === items.length - 1} onClick={() => goTo(active + 1)}><ArrowRight /></button>
+    </div>}
+  </div>
+}
+
 function ProjectVideos({ videos, details = [], title }) {
   const [detected, setDetected] = useState({})
   const groups = { portrait: [], landscape: [], auto: [] }
@@ -65,7 +110,7 @@ function ProjectVideos({ videos, details = [], title }) {
     {[['portrait', 'Portrait'], ['landscape', 'Landscape'], ['auto', 'Other videos']].map(([orientation, label]) =>
       groups[orientation].length > 0 && <section className="project-video-group" key={orientation}>
         <h3>{label}</h3>
-        <div className={'project-video-list ' + orientation}>
+        {orientation === 'portrait' ? <PortraitCarousel items={groups.portrait} title={title} /> : <div className={'project-video-list ' + orientation}>
           {groups[orientation].map(({ video, thumbnail }) => <div className="project-video-item" key={video}>
             <video className="project-video" aria-label={title + ' video'} controls controlsList="nodownload" playsInline
               preload="metadata" poster={thumbnail ? mediaUrl(thumbnail) : undefined} src={mediaUrl(video)}
@@ -73,7 +118,7 @@ function ProjectVideos({ videos, details = [], title }) {
               <a href={mediaUrl(video)}>Watch the project video</a>
             </video>
           </div>)}
-        </div>
+        </div>}
       </section>)}
   </section>
 }
