@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Maximize2, X } from 'lucide-react'
 import { Badge } from './ui'
 import { mediaUrl } from './api'
+import { ProjectImageArc } from './ProjectImageArc'
 
 export function Projects({ projects, filter, content }) {
   const categories = [...new Set(projects.flatMap(item => item.categories))]
@@ -196,15 +197,7 @@ export function ProjectDetail({ project }) {
           ))}
         </ul>
       </aside>
-      {images.length > 1 && <section className="project-gallery" aria-label="Project gallery">
-        <h2>Project gallery</h2>
-        <div className="project-gallery-grid">
-          {images.slice(1).map((url, index) => <button key={url} className="project-gallery-image"
-            aria-label={'View project image ' + (index + 2)} onClick={() => openImage(index + 1)}>
-            <img src={mediaUrl(url)} alt={title + ' — image ' + (index + 2)} loading="lazy" />
-          </button>)}
-        </div>
-      </section>}
+      {images.length > 1 && <ProjectImageArc images={images} title={title} onOpen={openImage} />}
       {videos.length > 0 && (
         <ProjectVideos videos={videos} details={project.videoDetails} title={title} />
       )}
