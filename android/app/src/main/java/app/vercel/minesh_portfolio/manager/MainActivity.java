@@ -24,6 +24,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.PopupMenu;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.LinkedHashSet;
@@ -67,10 +69,18 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
-        findViewById(R.id.manage).setOnClickListener(v -> showAdmin());
-        findViewById(R.id.preview).setOnClickListener(v -> showPreview());
+        findViewById(R.id.menu).setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(this, v);
+            menu.getMenu().add(0, 1, 0, R.string.manage).setCheckable(true).setChecked(preview == null);
+            menu.getMenu().add(0, 2, 1, R.string.preview).setCheckable(true).setChecked(preview != null);
+            menu.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 1) showAdmin();
+                else if (item.getItemId() == 2) showPreview();
+                return true;
+            });
+            menu.show();
+        });
         admin = new Page(true);
-        findViewById(R.id.manage).setSelected(true);
         admin.load();
     }
 
@@ -83,8 +93,7 @@ public final class MainActivity extends Activity {
         admin.web.onPause();
         admin.container.setVisibility(View.GONE);
         preview = new Page(false);
-        findViewById(R.id.manage).setSelected(false);
-        findViewById(R.id.preview).setSelected(true);
+        ((TextView) findViewById(R.id.current_page)).setText(R.string.preview);
         preview.load();
     }
 
@@ -92,8 +101,7 @@ public final class MainActivity extends Activity {
         if (preview != null) {
             preview.dispose();
             preview = null;
-            findViewById(R.id.manage).setSelected(true);
-            findViewById(R.id.preview).setSelected(false);
+            ((TextView) findViewById(R.id.current_page)).setText(R.string.manage);
             loading.setVisibility(View.GONE);
             admin.container.setVisibility(View.VISIBLE);
             admin.web.onResume();

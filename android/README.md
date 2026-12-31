@@ -4,7 +4,7 @@ The signed installer is `Minesh-Portfolio.apk` in the project root. Copy it to a
 
 ## Edit the live portfolio
 
-1. Open **Manage** and sign in with the same credentials as the [website dashboard](https://minesh-portfolio.vercel.app/#/admin).
+1. Open **Manage** and sign in with the same credentials as the [website dashboard](https://minesh-portfolio.vercel.app/#/admin). Use the hamburger menu at the top to switch between **Manage** and **Preview**.
 2. Edit the profile, pages, projects, images, videos or services. For uploads, select a supported file through Android’s file picker.
 3. Tap **Save changes** and wait for confirmation. The live website uses the same saved data. Opening **Preview** shows the latest published portfolio. Return to **Manage** to continue editing.
 4. Use **Sign out** when finished. Reloading the dashboard or closing and reopening the app requires a fresh sign-in.

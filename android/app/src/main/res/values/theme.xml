@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Minesh Portfolio</string>
     <string name="manage">Manage</string>
+    <string name="navigation_menu">Open navigation menu</string>
     <string name="preview">Preview</string>
     <string name="retry">Try again</string>
     <string name="offline_title">Couldn’t load the portfolio</string>

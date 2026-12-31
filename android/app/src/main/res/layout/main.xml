@@ -4,14 +4,18 @@
     android:background="#F3ECFF">
     <LinearLayout android:id="@+id/shell" android:layout_width="match_parent"
         android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:id="@+id/tabs" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
+            android:background="#FBF9FF" android:padding="8dp" android:elevation="6dp">
+            <ImageButton android:id="@+id/menu" android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@drawable/hamburger" android:background="@drawable/tab"
+                android:contentDescription="@string/navigation_menu" />
+            <TextView android:id="@+id/current_page" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                android:textColor="#43395B" android:textSize="16sp" android:text="@string/manage" />
+        </LinearLayout>
         <FrameLayout android:id="@+id/pages" android:layout_width="match_parent"
             android:layout_height="0dp" android:layout_weight="1" />
-        <LinearLayout android:id="@+id/tabs" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="horizontal"
-            android:background="#FBF9FF" android:padding="8dp" android:elevation="6dp">
-            <Button android:id="@+id/manage" style="@style/Tab" android:text="@string/manage" />
-            <Button android:id="@+id/preview" style="@style/Tab" android:text="@string/preview" />
-        </LinearLayout>
     </LinearLayout>
     <ProgressBar android:id="@+id/loading" style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent" android:layout_height="4dp" android:max="100" />
