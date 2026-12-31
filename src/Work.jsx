@@ -48,21 +48,14 @@ export function Projects({ projects, filter, content }) {
 }
 
 function PortraitCarousel({ items, title }) {
-  const track = useRef(null)
+  const stage = useRef(null)
+  const touchStart = useRef(null)
   const [active, setActive] = useState(0)
   function goTo(index) {
-    const element = track.current
-    if (!element) return
-    const next = Math.max(0, Math.min(items.length - 1, index))
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    element.scrollTo({ left: next * element.clientWidth, behavior: reducedMotion ? 'instant' : 'smooth' })
-  }
-  function onScroll() {
-    const element = track.current
-    if (element?.clientWidth) setActive(Math.max(0, Math.min(items.length - 1, Math.round(element.scrollLeft / element.clientWidth))))
+    setActive(Math.max(0, Math.min(items.length - 1, index)))
   }
   useEffect(() => {
-    track.current?.querySelectorAll('video').forEach((video, index) => {
+    stage.current?.querySelectorAll('video').forEach((video, index) => {
       if (index !== active) video.pause()
     })
   }, [active])
@@ -74,19 +67,38 @@ function PortraitCarousel({ items, title }) {
         goTo(active + (event.key === 'ArrowRight' ? 1 : -1))
       }
     }}>
-    <div className="portrait-track" ref={track} onScroll={onScroll}>
-      {items.map(({ video, thumbnail }, index) => <div className="portrait-slide" key={video}
-        role="group" aria-roledescription="slide" aria-label={index + 1 + ' of ' + items.length} aria-hidden={index !== active}>
+    <div className="portrait-stage" ref={stage}
+      onTouchStart={event => { touchStart.current = event.touches[0].clientX }}
+      onTouchEnd={event => {
+        if (touchStart.current === null) return
+        const distance = event.changedTouches[0].clientX - touchStart.current
+        if (Math.abs(distance) > 45) goTo(active + (distance < 0 ? 1 : -1))
+        touchStart.current = null
+      }}>
+      {items.map(({ video, thumbnail }, index) => {
+        const offset = index - active
+        return <div className={'portrait-card' + (offset === 0 ? ' is-active' : '')} key={video}
+          style={{ '--offset': Math.max(-2, Math.min(2, offset)), '--tilt': Math.sign(offset) * 7,
+            '--scale': offset === 0 ? 1 : .82, '--layer': offset === 0 ? 3 : Math.abs(offset) === 1 ? 2 : 0,
+            '--visible': Math.abs(offset) <= 1 ? 1 : 0 }}
+          role="group" aria-roledescription="slide" aria-label={index + 1 + ' of ' + items.length}
+          aria-hidden={Math.abs(offset) > 1}>
         <video className="project-video" aria-label={title + ' portrait video ' + (index + 1)}
-          controls controlsList="nodownload" playsInline tabIndex={index === active ? 0 : -1}
+          controls={offset === 0} controlsList="nodownload" playsInline tabIndex={offset === 0 ? 0 : -1}
           preload="metadata" poster={thumbnail ? mediaUrl(thumbnail) : undefined} src={mediaUrl(video)}>
           <a href={mediaUrl(video)}>Watch the project video</a>
         </video>
-      </div>)}
+        {offset !== 0 && <button className="portrait-card-select" tabIndex={Math.abs(offset) === 1 ? 0 : -1}
+          aria-label={'Show portrait video ' + (index + 1)} onClick={() => goTo(index)} />}
+      </div>})}
     </div>
     {items.length > 1 && <div className="portrait-navigation">
       <button className="circle" aria-label="Previous portrait video" disabled={active === 0} onClick={() => goTo(active - 1)}><ArrowLeft /></button>
-      <span aria-live="polite">{active + 1} / {items.length}</span>
+      <div className="portrait-dots" aria-label="Select portrait video">
+        {items.map((item, index) => <button key={item.video} className="portrait-dot" aria-label={'Go to video ' + (index + 1)}
+          aria-current={index === active ? 'true' : undefined} onClick={() => goTo(index)} />)}
+      </div>
+      <span className="portrait-count" aria-live="polite">{active + 1} / {items.length}</span>
       <button className="circle" aria-label="Next portrait video" disabled={active === items.length - 1} onClick={() => goTo(active + 1)}><ArrowRight /></button>
     </div>}
   </div>

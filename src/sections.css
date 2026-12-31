@@ -437,33 +437,50 @@ body {
 .project-video-group > h3 { margin: 0 0 12px; font-size: clamp(17px, 1.8cqw, 24px); }
 .project-video-list.portrait { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); }
 .portrait-carousel { min-width: 0; border-radius: 18px; }
-.portrait-track {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
+.portrait-stage {
+  --card-width: min(260px, 38vw, 32svh);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: calc(var(--card-width) * 1.78 + 32px);
+  touch-action: pan-y;
 }
-.portrait-track::-webkit-scrollbar { display: none; }
-.portrait-slide {
-  flex: 0 0 100%;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  scroll-snap-align: center;
-  scroll-snap-stop: always;
+.portrait-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--card-width);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border: var(--rim);
+  border-radius: clamp(12px, 2cqw, 22px);
+  background: #211632;
+  box-shadow: 0 10px 26px #39206538;
+  z-index: var(--layer);
+  opacity: var(--visible);
+  transform: translate(-50%, -50%) translateX(calc(var(--offset) * var(--card-width) * .66))
+    rotate(calc(var(--tilt) * 1deg)) scale(var(--scale));
+  transition: transform .45s cubic-bezier(.22, .8, .25, 1), opacity .3s ease;
 }
-.portrait-slide .project-video {
-  width: min(100%, 380px, 39svh);
-  height: auto;
-  max-height: 70svh;
+.portrait-card[aria-hidden="true"] { pointer-events: none; }
+.portrait-card .project-video {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: contain;
+  border-radius: 0;
   background: #211632;
 }
+.portrait-card-select { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; cursor: pointer; }
 .portrait-navigation { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
 .portrait-navigation button:disabled { opacity: .4; cursor: default; }
+.portrait-dots { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 9px; }
+.portrait-dot { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: #fff9; cursor: pointer; }
+.portrait-dot[aria-current="true"] { background: var(--accent); box-shadow: 0 0 0 3px #fff9; }
+.portrait-count { font-size: 13px; }
 @media (prefers-reduced-motion: reduce) {
-  .portrait-track { scroll-behavior: auto; }
+  .portrait-card { transition: none; }
 }
 .project-video-item {
   min-width: 0;
