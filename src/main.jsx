@@ -7,6 +7,8 @@ import './mobile.css'
 import { Portfolio, pages } from './Portfolio'
 import { apiUrl } from './api'
 
+if (navigator.userAgent.includes('MineshApp/')) document.documentElement.classList.add('native-app')
+
 const Admin = lazy(() => import('./admin/Admin'))
 
 // Support direct links like /admin and /projects/soda as well as hash routes.

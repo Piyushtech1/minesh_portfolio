@@ -45,6 +45,9 @@ final class InboxNotifications {
     }
 
     static boolean enabled(Context c) { return prefs(c).contains("token"); }
+    static String status(Context c) {
+        return prefs(c).getString("status", "Waiting for the first inbox check.");
+    }
 
     private static SecretKey key() throws Exception {
         KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
@@ -162,20 +165,25 @@ final class InboxNotifications {
         if (!enabled(c)) return;
         try {
             JSONObject state = request("inbox-notifications", "GET", token(c), null);
+            prefs(c).edit().putString("status", "Last checked at "
+                    + android.text.format.DateFormat.getTimeFormat(c).format(new java.util.Date()) + ".").apply();
             String cursor = state.optString("cursor");
             String previous = prefs(c).getString("cursor", "");
             if (cursor.compareTo(previous) > 0) {
-                if (state.optInt("unread") > 0 && !notifyAdmin(c)) return;
+                if (state.optInt("unread") > 0 && !notifyAdmin(c, false)) return;
                 prefs(c).edit().putString("cursor", cursor).commit();
             }
         } catch (RequestError e) {
             if (e.status == 401) clear(c);
+            else prefs(c).edit().putString("status", "Server check failed (HTTP " + e.status + ").").apply();
         } catch (Exception ignored) {
-            // Retry on the next scheduled check.
+            prefs(c).edit().putString("status", "Could not reach the server. Check your connection.").apply();
         }
     }
 
-    private static boolean notifyAdmin(Context c) {
+    static boolean test(Context c) { return notifyAdmin(c, true); }
+
+    private static boolean notifyAdmin(Context c, boolean test) {
         NotificationManager manager = c.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return false;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -186,10 +194,10 @@ final class InboxNotifications {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open = PendingIntent.getActivity(c, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(c, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("New portfolio enquiry")
-                .setContentText("Someone sent a message through your contact form.")
+                .setSmallIcon(R.drawable.inbox_notification).setContentTitle(test ? "Portfolio notification test" : "New portfolio enquiry")
+                .setContentText(test ? "Android inbox alerts are working." : "Someone sent a message through your contact form.")
                 .setContentIntent(open).setAutoCancel(true).build();
-        try { manager.notify(NOTICE, notification); return true; }
+        try { manager.notify(test ? NOTICE + 1 : NOTICE, notification); return true; }
         catch (SecurityException e) { return false; }
     }
 }

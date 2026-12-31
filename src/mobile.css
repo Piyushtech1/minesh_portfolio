@@ -169,3 +169,31 @@
   .hero-art { width: min(85cqw, 400px); }
 }
 .site .frame { width: 100%; border: 0; border-radius: 0; margin: 0; }
+.site-header .menu-toggle {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: var(--rim);
+  background: #ffffff80;
+  cursor: pointer;
+}
+.site-header nav {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 12px;
+  width: min(260px, 90vw);
+  padding: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  border: var(--rim);
+  border-radius: 22px;
+  background: linear-gradient(140deg, #faf6ff, #e3d4ff);
+  box-shadow: 0 10px 35px #34116d40;
+}
+.site-header nav.is-open { display: flex; }
+.site-header nav a { min-height: 44px; }
+.native-app .site-header { display: none; }

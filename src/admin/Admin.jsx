@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Asterisk, Check, CircleAlert, Eye, EyeOff,
   Folder, Image, Video, Inbox, LayoutDashboard, LoaderCircle, LockKeyhole, LogOut,
-  Mail, MailOpen, PanelsTopLeft, Plus, RotateCw, Shapes, Trash2, UserRound, X,
+  Mail, MailOpen, Menu, PanelsTopLeft, Plus, RotateCw, Shapes, Trash2, UserRound, X,
 } from 'lucide-react'
 import { CategoryManager, Collection, Editor, PagesEditor, MediaEditor, MediaCategoryManager } from './Editor'
 import { createAdminClient } from './api'
@@ -18,6 +18,11 @@ const sections = {
   services: { title: 'Services', icon: Shapes, item: 'service', limit: 40 },
   messages: { title: 'Inbox', icon: Inbox },
   account: { title: 'Security', icon: LockKeyhole },
+}
+
+function requestedSection() {
+  const tab = new URLSearchParams(location.hash.split('?')[1]).get('tab')
+  return tab && Object.hasOwn(sections, tab) ? tab : 'overview'
 }
 
 function Brand({ name }) {
@@ -162,8 +167,8 @@ function MessageList({ messages, openId, onOpen, onRead, onDelete, busy }) {
 function Workspace({ initial, onSave, onExit, request, initialUsername }) {
   const [data, setData] = useState(initial)
   const [username, setUsername] = useState(initialUsername)
-  const [section, setSection] = useState(() =>
-    new URLSearchParams(location.hash.split('?')[1]).get('tab') === 'messages' ? 'messages' : 'overview')
+  const [section, setSection] = useState(requestedSection)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [editIndex, setEditIndex] = useState(null)
   const [dirty, setDirty] = useState(false)
   const [messages, setMessages] = useState(null)
@@ -176,16 +181,18 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
   const showList = page.item && !editing
 
   useEffect(() => {
-    function openInbox() {
-      if (new URLSearchParams(location.hash.split('?')[1]).get('tab') === 'messages') {
+    function openSection() {
+      if (new URLSearchParams(location.hash.split('?')[1]).has('tab')) {
         if (dirty && !window.confirm('Discard your unsaved changes?')) return
-        setSection('messages')
+        setSection(requestedSection())
         setEditIndex(null)
         setDirty(false)
+        setMenuOpen(false)
+        setOpenId(null)
       }
     }
-    window.addEventListener('hashchange', openInbox)
-    return () => window.removeEventListener('hashchange', openInbox)
+    window.addEventListener('hashchange', openSection)
+    return () => window.removeEventListener('hashchange', openSection)
   }, [dirty])
 
   const run = useCallback(async (task, success) => {
@@ -238,6 +245,7 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
     setDirty(false)
     setNotice(null)
     setOpenId(null)
+    setMenuOpen(false)
     window.scrollTo(0, 0)
   }
 
@@ -282,8 +290,10 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
 
   return (
     <div className="adm-layout">
-      <aside className="adm-sidebar adm-glass">
+      <aside className={'adm-sidebar adm-glass' + (menuOpen ? ' menu-open' : '')}>
         <Brand name={data.profile.name} />
+        <button className="adm-menu-toggle" aria-label={menuOpen ? 'Close admin menu' : 'Open admin menu'}
+          aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <nav aria-label="Portfolio management">
           {Object.entries(sections).map(([key, { title, icon: Icon }]) => (
             <button key={key} onClick={() => navigate(key)} aria-current={section === key ? 'page' : undefined}>
@@ -303,6 +313,7 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
             <h1>{section === 'overview' ? 'Hello, ' + data.profile.name + '.'
               : editing ? (editIndex < 0 ? 'New ' : 'Edit ') + page.item : page.title}</h1>
           </div>
+          <button className="adm-btn native-signout" onClick={signOut} disabled={busy}><LogOut /> Sign out</button>
           {showList && <button className="adm-btn adm-primary" onClick={() => navigate(section, -1)}
             disabled={busy || data[section].length >= page.limit}><Plus /> Add {page.item}</button>}
           {section === 'messages' && <button className="adm-btn" disabled={busy} onClick={refresh}><RotateCw /> Refresh</button>}

@@ -10,8 +10,12 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.SubMenu;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
@@ -38,6 +42,8 @@ public final class MainActivity extends Activity {
     private static final String[] ROUTES = {"", "about", "projects", "images", "videos", "services", "contact"};
     private static final int[] PAGE_NAMES = {R.string.home, R.string.about, R.string.projects,
             R.string.images, R.string.videos, R.string.services, R.string.contact};
+    private static final String[] ADMIN_TABS = {"overview", "profile", "pages", "projects", "images", "videos", "services", "messages", "account"};
+    private static final String[] ADMIN_NAMES = {"Overview", "Profile", "Pages", "Projects", "Images", "Videos", "Services", "Inbox", "Security"};
     private static final int PICK_UPLOAD = 100;
     private static final String[] UPLOAD_TYPES = {
             "image/png", "image/jpeg", "image/gif", "image/webp",
@@ -50,7 +56,17 @@ public final class MainActivity extends Activity {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private ValueCallback<Uri[]> fileCallback;
     private static final int NOTIFICATION_PERMISSION = 101;
+    private boolean permissionForTest;
     private final Set<String> accepted = new LinkedHashSet<>();
+    private final Handler inboxHandler = new Handler(Looper.getMainLooper());
+    private final Runnable inboxCheck = new Runnable() {
+        @Override public void run() {
+            if (InboxNotifications.enabled(MainActivity.this)) {
+                InboxNotifications.WORK.execute(() -> InboxNotifications.check(getApplicationContext()));
+                inboxHandler.postDelayed(this, 30000);
+            }
+        }
+    };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -76,23 +92,27 @@ public final class MainActivity extends Activity {
         }
         findViewById(R.id.menu).setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, v);
-            menu.getMenu().add(0, 1, 0, R.string.manage).setCheckable(true).setChecked(preview == null);
+            SubMenu review = menu.getMenu().addSubMenu(0, 101, 0, R.string.review);
             for (int i = 0; i < ROUTES.length; i++) {
-                menu.getMenu().add(0, i + 2, i + 1, PAGE_NAMES[i]).setCheckable(true)
+                review.add(0, i + 2, i, PAGE_NAMES[i]).setCheckable(true)
                         .setChecked(preview != null && pageIndex(preview.web.getUrl()) == i);
             }
+            SubMenu management = menu.getMenu().addSubMenu(0, 1, 1, R.string.manage);
+            for (int i = 0; i < ADMIN_TABS.length; i++) management.add(0, 200 + i, i, ADMIN_NAMES[i]);
             menu.getMenu().add(0, 100, 100, R.string.inbox_notifications);
             menu.setOnMenuItemClickListener(item -> {
-                if (item.getItemId() == 1) showAdmin();
-                else if (item.getItemId() == 100) notificationSettings();
+                if (item.getItemId() >= 200 && item.getItemId() < 200 + ADMIN_TABS.length) {
+                    showAdmin();
+                    admin.navigate(HOME + "admin?tab=" + ADMIN_TABS[item.getItemId() - 200]);
+                } else if (item.getItemId() == 100) notificationSettings();
                 else if (item.getItemId() >= 2) showPage(item.getItemId() - 2);
                 return true;
             });
             menu.show();
         });
         admin = new Page(true);
-        admin.load();
         if (getIntent().getBooleanExtra("open_inbox", false)) admin.navigate(HOME + "admin?tab=messages");
+        else showPage(0);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -104,18 +124,34 @@ public final class MainActivity extends Activity {
     }
 
     private void notificationSettings() {
-        if (InboxNotifications.enabled(this)) {
-            new AlertDialog.Builder(this).setTitle(R.string.inbox_notifications)
-                    .setMessage("Inbox notifications are enabled. Background checks may be delayed by Android.")
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton("Disable", (dialog, which) -> InboxNotifications.disable(this)).show();
-            return;
-        }
+        boolean enabled = InboxNotifications.enabled(this);
+        new AlertDialog.Builder(this).setTitle(enabled ? "Inbox notifications · On\n" + InboxNotifications.status(this)
+                        : "Inbox notifications · Off")
+                .setItems(enabled
+                                ? new String[]{"Send test notification", "Check inbox now", "Android notification settings", "Disable notifications"}
+                                : new String[]{"Enable inbox checks", "Send test notification", "Android notification settings"},
+                        (dialog, which) -> {
+                            if (enabled) {
+                                if (which == 0) requestNotificationAction(true);
+                                else if (which == 1) checkInboxNow();
+                                else if (which == 2) openNotificationSettings();
+                                else InboxNotifications.disable(this);
+                            } else {
+                                if (which == 0) requestNotificationAction(false);
+                                else if (which == 1) requestNotificationAction(true);
+                                else openNotificationSettings();
+                            }
+                        }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void requestNotificationAction(boolean test) {
+        permissionForTest = test;
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION);
             return;
         }
+        if (test) { testNotification(); return; }
         android.widget.LinearLayout fields = new android.widget.LinearLayout(this);
         fields.setOrientation(android.widget.LinearLayout.VERTICAL);
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
@@ -136,13 +172,34 @@ public final class MainActivity extends Activity {
                     String pass = password.getText().toString();
                     password.setText("");
                     InboxNotifications.enable(this, user, pass);
+                    inboxHandler.postDelayed(inboxCheck, 30000);
                 }).show();
+    }
+
+    private void checkInboxNow() {
+        InboxNotifications.WORK.execute(() -> {
+            InboxNotifications.check(getApplicationContext());
+            String status = InboxNotifications.status(getApplicationContext());
+            runOnUiThread(() -> Toast.makeText(this, status, Toast.LENGTH_LONG).show());
+        });
+    }
+
+    private void testNotification() {
+        if (!InboxNotifications.test(this)) {
+            Toast.makeText(this, "Notifications are blocked. Check Android notification settings.", Toast.LENGTH_LONG).show();
+            openNotificationSettings();
+        }
+    }
+
+    private void openNotificationSettings() {
+        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == NOTIFICATION_PERMISSION) {
-            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) notificationSettings();
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) requestNotificationAction(permissionForTest);
             else Toast.makeText(this, "Allow notifications in Android settings to enable inbox alerts.", Toast.LENGTH_LONG).show();
         }
     }
@@ -185,7 +242,7 @@ public final class MainActivity extends Activity {
         }
         // Same-document hash links can bypass shouldOverrideUrlLoading.
         String url = admin.web.getUrl();
-        if (url != null && !dashboard(Uri.parse(url))) admin.load();
+        if (url == null || !dashboard(Uri.parse(url))) admin.load();
     }
 
     private static boolean trusted(Uri uri) {
@@ -229,6 +286,7 @@ public final class MainActivity extends Activity {
             web.setBackgroundColor(0xfff3ecff);
             web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             WebSettings settings = web.getSettings();
+            settings.setUserAgentString(settings.getUserAgentString() + " MineshApp/1.4");
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
             settings.setAllowFileAccess(false);
@@ -411,6 +469,15 @@ public final class MainActivity extends Activity {
         super.onResume();
         if (current() != null) current().web.onResume();
         InboxNotifications.resume(this);
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        inboxHandler.removeCallbacks(inboxCheck);
+        inboxHandler.post(inboxCheck);
+    }
+    @Override protected void onStop() {
+        inboxHandler.removeCallbacks(inboxCheck);
+        super.onStop();
     }
     @Override protected void onDestroy() {
         finishPicker(null);

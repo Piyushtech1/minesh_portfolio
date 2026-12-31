@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Minesh Portfolio</string>
-    <string name="manage">Manage</string>
+    <string name="manage">Admin</string>
+    <string name="review">Review portfolio</string>
     <string name="navigation_menu">Open navigation menu</string>
     <string name="preview">Preview</string>
     <string name="home">Home</string>
