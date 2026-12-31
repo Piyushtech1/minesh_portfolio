@@ -113,9 +113,8 @@ export function ProjectDetail({ project }) {
           <h2>Project videos</h2>
           <div className="project-video-list">
             {videos.map((video, index) => <div className="project-video-item" key={video}>
-              <h3>Video {index + 1}</h3>
               <video className="project-video" aria-label={title + ' video ' + (index + 1)} controls controlsList="nodownload" playsInline
-                preload="none" poster={mediaUrl(image)} src={mediaUrl(video)}>
+                preload="metadata" src={mediaUrl(video)}>
                 <a href={mediaUrl(video)}>Watch the project video</a>
               </video>
             </div>)}
