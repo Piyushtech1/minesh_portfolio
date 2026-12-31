@@ -9,7 +9,13 @@ The signed installer is `Minesh-Portfolio.apk` in the project root. Copy it to a
 3. Tap **Save changes** and wait for confirmation. The live website uses the same saved data. Opening **Preview** shows the latest published portfolio. Return to **Manage** to continue editing.
 4. Use **Sign out** when finished. Reloading the dashboard or closing and reopening the app requires a fresh sign-in.
 
-The app loads the existing React interface over HTTPS. The server continues to handle authentication, MongoDB writes and signed R2 uploads. Dashboard updates deployed on the same website reach the app without an APK rebuild. No server secrets or login credentials are embedded. The app requests only the internet permission.
+The app loads the existing React interface over HTTPS. The server continues to handle authentication, MongoDB writes and signed R2 uploads. Dashboard updates deployed on the same website reach the app without an APK rebuild. No server secrets or login credentials are embedded.
+
+## Inbox notifications
+
+Install version 1.3 and deploy the matching server changes to the website. In the top hamburger menu choose **Inbox notifications**, allow Android notifications, then enter the admin credentials to enable checks on this device. Tap a notification to open the admin inbox and sign in if needed. Use the same menu to disable checks.
+
+The app checks the server when opened and periodically in the background. Android schedules periodic checks at roughly 15-minute intervals or longer, so delivery can be delayed by battery restrictions, connectivity or device sleep. Force-stopping the app prevents background checks until it is opened again. The device stores a scoped notification token encrypted with Android Keystore. Re-enable notifications after the token expires (90 days) or the admin credentials change. The server never sends message contents in the notification.
 
 ## Release builds on Windows
 

@@ -3,6 +3,7 @@ import { sessionAuth } from '../auth.js'
 import { httpError } from '../errors.js'
 import { mountAuth } from './auth.js'
 import { mountMessages } from './messages.js'
+import { mountNotifications } from './notifications.js'
 import { mountPortfolio } from './portfolio.js'
 import { mountMedia } from './media.js'
 
@@ -21,5 +22,6 @@ export function mountRoutes(app, { store, media, localPasswordFile }) {
   mountAuth(api, { auth, store, localPasswordFile })
   mountPortfolio(api, shared)
   mountMessages(api, shared)
+  mountNotifications(api, shared)
   app.use('/api', () => { throw httpError(404, 'API endpoint not found.') })
 }

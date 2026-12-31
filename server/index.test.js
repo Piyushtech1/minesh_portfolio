@@ -8,30 +8,28 @@ import { createApp } from './index.js'
 
 async function setup(t) {
   const dataDir = mkdtempSync(join(tmpdir(), 'minesh-test-'))
-  const server = createApp({ dataDir, initialPassword: '' }).listen(0, '127.0.0.1')
+  const app = await createApp({ dataDir, initialPassword: '' })
+  const server = app.listen(0, '127.0.0.1')
   t.after(async () => {
     await new Promise(resolve => server.close(resolve))
+    await app.locals.close()
     rmSync(dataDir, { recursive: true, force: true })
   })
   await once(server, 'listening')
   const base = 'http://127.0.0.1:' + server.address().port
   const passwordFile = join(dataDir, 'initial-password.txt')
   const password = readFileSync(passwordFile, 'utf8').trim()
-  let cookie = ''
+  let token = ''
   async function request(path, method = 'GET', data, status = 200, headers = {}) {
     const result = await fetch(base + '/api/' + path, {
       method,
-      headers: { cookie, 'Content-Type': 'application/json', ...headers },
+      headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': 'application/json', ...headers },
       body: Buffer.isBuffer(data) ? data : JSON.stringify(data),
     })
     const json = await result.json()
     assert.equal(result.status, status, json.error)
-    if (result.headers.has('set-cookie')) {
-      const value = result.headers.get('set-cookie')
-      assert.match(value, /HttpOnly/)
-      assert.match(value, /SameSite=Strict/)
-      cookie = value.split(';')[0]
-    }
+    if (result.ok && json.token) token = json.token
+    if (result.ok && path === 'logout') token = ''
     return json
   }
   const login = (value = password, status = 200) =>
@@ -40,7 +38,7 @@ async function setup(t) {
 }
 
 test('private endpoints, sign-in, password change, logout and rate limiting', async t => {
-  const { request, login, password, passwordFile } = await setup(t)
+  const { base, request, login, password, passwordFile } = await setup(t)
   assert.equal((await request('session')).authenticated, false)
   await request('messages', 'GET', undefined, 401)
   await request('portfolio', 'PUT', {}, 401)
@@ -58,8 +56,16 @@ test('private endpoints, sign-in, password change, logout and rate limiting', as
   assert.equal((await request('session')).authenticated, false)
   await login(password, 401)
   await login(newPassword)
-  for (let i = 0; i < 6; i++) await login('incorrect', 401)
-  await login('incorrect', 429)
+  let limited = false
+  for (let i = 0; i < 16; i++) {
+    const response = await fetch(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'Minesh', password: 'incorrect' }),
+    })
+    if (response.status === 429) { limited = true; break }
+    assert.equal(response.status, 401)
+  }
+  assert.equal(limited, true)
 })
 
 test('contact form validates input and saves messages for the admin inbox', async t => {

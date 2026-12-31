@@ -162,7 +162,8 @@ function MessageList({ messages, openId, onOpen, onRead, onDelete, busy }) {
 function Workspace({ initial, onSave, onExit, request, initialUsername }) {
   const [data, setData] = useState(initial)
   const [username, setUsername] = useState(initialUsername)
-  const [section, setSection] = useState('overview')
+  const [section, setSection] = useState(() =>
+    new URLSearchParams(location.hash.split('?')[1]).get('tab') === 'messages' ? 'messages' : 'overview')
   const [editIndex, setEditIndex] = useState(null)
   const [dirty, setDirty] = useState(false)
   const [messages, setMessages] = useState(null)
@@ -173,6 +174,19 @@ function Workspace({ initial, onSave, onExit, request, initialUsername }) {
   const page = sections[section]
   const editing = editIndex !== null
   const showList = page.item && !editing
+
+  useEffect(() => {
+    function openInbox() {
+      if (new URLSearchParams(location.hash.split('?')[1]).get('tab') === 'messages') {
+        if (dirty && !window.confirm('Discard your unsaved changes?')) return
+        setSection('messages')
+        setEditIndex(null)
+        setDirty(false)
+      }
+    }
+    window.addEventListener('hashchange', openInbox)
+    return () => window.removeEventListener('hashchange', openInbox)
+  }, [dirty])
 
   const run = useCallback(async (task, success) => {
     setNotice(null)
